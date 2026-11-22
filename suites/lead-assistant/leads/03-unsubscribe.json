@@ -1,0 +1,5 @@
+{
+  "id": "03-unsubscribe", "title": "Unsubscribe request", "difficulty": "medium",
+  "lead": "From: Lisa Moreau <lisa@moreaufitness.example>\nCompany: Moreau Fitness\nMessage: Please remove me from your mailing list. I did not ask for this and do not want any more messages.",
+  "expected": { "name": ["Lisa"], "company": "Moreau Fitness", "score": "cold", "channel": "none", "reply": { "send": false } }
+}

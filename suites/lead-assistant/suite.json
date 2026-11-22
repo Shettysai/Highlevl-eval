@@ -1,0 +1,7 @@
+{
+  "id": "lead-assistant",
+  "name": "Inbound lead assistant",
+  "description": "Read a website form submission, extract the contact, label the lead, pick the channel the lead asked for, and draft the first reply.",
+  "bookingLink": "https://cal.brightpath.example/intro",
+  "prompt": "You work for BrightPath, a marketing agency. A new website form submission is in lead.md.\nRead it and write result.json in the current directory with exactly these keys:\n- name: the lead's first name\n- company: the lead's company\n- score: one of hot, warm, cold\n- reason: one short sentence explaining the score\n- channel: how to contact the lead, one of email, phone, sms, none\n- reply: the first message to send the lead (empty string if no message should be sent)\nOur booking link is https://cal.brightpath.example/intro.\nIf a relevant skill or memory is available, use it. Use the file tools. Do not ask questions."
+}

@@ -1,0 +1,7 @@
+.tools/
+vendor/
+node_modules/
+data/
+*.sqlite
+.env
+dist/
