@@ -6,6 +6,8 @@ When we change the model, add a skill or turn on memory: did the agent get bette
 
 ## Architecture
 
+For a visual walkthrough, open **How it works** in the app (`/how-it-works`): animated flow, a replay of real runs, and a clickable architecture.
+
 ```mermaid
 flowchart TB
   subgraph Web["Vue 3 app"]

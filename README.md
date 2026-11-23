@@ -50,6 +50,7 @@ flowchart LR
 
 | Doc | Contents |
 |---|---|
+| How it works (in the app, `/how-it-works`) | Animated flow, architecture, topology, run sequence, verdict rule |
 | [Design](docs/DESIGN.md) | Architecture, key decisions, assumptions |
 | [Results](docs/RESULTS.md) | The real experiment: skill off vs on |
 | [Limits](docs/LIMITS.md) | What the system does not do |

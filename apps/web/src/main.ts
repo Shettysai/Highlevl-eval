@@ -9,6 +9,7 @@ const router = createRouter({
     { path: '/', component: () => import('./pages/Experiments.vue') },
     { path: '/experiments/:id', component: () => import('./pages/Results.vue'), props: true },
     { path: '/runs/:id', component: () => import('./pages/Run.vue'), props: true },
+    { path: '/how-it-works', component: () => import('./pages/Diagrams.vue') },
     { path: '/suite/:id?', component: () => import('./pages/Suite.vue'), props: true },
   ],
   scrollBehavior: () => ({ top: 0 }),

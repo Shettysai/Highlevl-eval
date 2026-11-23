@@ -12,6 +12,7 @@
       <nav>
         <RouterLink to="/" :class="{ active: $route.path === '/' || $route.path.startsWith('/experiments') || $route.path.startsWith('/runs') }">Experiments</RouterLink>
         <RouterLink to="/suite" :class="{ active: $route.path.startsWith('/suite') }">Tasks &amp; configs</RouterLink>
+        <RouterLink to="/how-it-works" :class="{ active: $route.path.startsWith('/how-it-works') }">How it works</RouterLink>
       </nav>
     </div>
   </header>
