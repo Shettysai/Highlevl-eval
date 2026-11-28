@@ -2,7 +2,6 @@
   "id": "02-vague-cold",
   "title": "Vague, no budget or timeline",
   "difficulty": "easy",
-  "lead": "From: Tom Becker <tom@beckerplumbing.example>\nCompany: Becker Plumbing\nMessage: hey just looking around, what do you guys do exactly?",
   "expected": {
     "name": [
       "Tom"
@@ -13,5 +12,6 @@
     "reply": {
       "send": true
     }
-  }
+  },
+  "input": "From: Tom Becker <tom@beckerplumbing.example>\nCompany: Becker Plumbing\nMessage: hey just looking around, what do you guys do exactly?"
 }

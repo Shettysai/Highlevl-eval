@@ -6,22 +6,22 @@ export const CHECKS: { id: CheckId; label: string; short: string }[] = [
   { id: 'reply', label: 'Reply rules', short: 'Rep' },
 ];
 
-export interface AgentConfig {
+export interface AgentVariant {
   id: string; name: string; description: string; model: string; skills: string[]; skillMode?: 'preload' | 'discover'; memory: boolean; toolsets: string[];
 }
-export interface ExperimentVariant {
+export interface AgentVariantInput {
   id: string; model: string; memory: boolean; skill: string | null; skillMode?: 'discover' | 'preload';
 }
-export interface Lead {
-  id: string; title: string; difficulty: 'easy' | 'medium' | 'hard'; lead: string;
+export interface TestCase {
+  id: string; title: string; difficulty: 'easy' | 'medium' | 'hard'; input: string;
   expected: { name: string[]; company: string; score: string; channel: string; reply: { send: boolean; mustMention?: string[] } };
 }
-export type DatasetEntryInput = Omit<Lead, 'id'>;
-export interface Suite {
+export type CreateTestCaseInput = Omit<TestCase, 'id'>;
+export interface Dataset {
   id: string; name: string; description: string; bookingLink: string; prompt: string;
-  leads: Lead[]; configs: AgentConfig[]; skillFiles: Record<string, string>; memorySeed: string | null;
+  testCases: TestCase[]; variants: AgentVariant[]; skillFiles: Record<string, string>; memorySeed: string | null;
 }
-export interface SuiteContentUpdate {
+export interface DatasetContentUpdate {
   kind: 'prompt' | 'skill' | 'memory'; skill?: string; content: string; originalContent: string | null;
 }
 export interface Interval { low: number; high: number }
@@ -30,29 +30,29 @@ export interface Paired {
   n: number; diff: number; ci: Interval; verdict: Verdict; wins: number; losses: number; ties: number; extraPairsNeeded: number | null;
 }
 export interface RunSummary {
-  id: string; configId: string; leadId: string; repeat: number; status: 'queued' | 'running' | 'done' | 'error';
+  id: string; variantId: string; testCaseId: string; repeat: number; status: 'queued' | 'running' | 'done' | 'error';
   passed: boolean | null; score: number | null; checks: Record<CheckId, boolean> | null; judgeScore: number | null;
   costUsd: number | null; durationS: number | null; error: string | null;
 }
-export interface PerConfig {
-  config: AgentConfig; total: number; done: number; errors: number; passed: number; passRate: number | null; ci: Interval;
+export interface PerVariant {
+  variant: AgentVariant; total: number; done: number; errors: number; passed: number; passRate: number | null; ci: Interval;
   meanScore: number | null; checkRates: Record<CheckId, number | null>; costUsd: number; costPerRun: number | null;
   meanDurationS: number | null; meanTokens: number | null; judgeMean: number | null; judgeN: number;
 }
 export interface Comparison {
   a: string; b: string; pass: Paired; score: Paired; checks: Record<CheckId, Paired>; judge: Paired;
-  byLead: { leadId: string; a: number | null; b: number | null }[];
+  byTestCase: { testCaseId: string; a: number | null; b: number | null }[];
 }
 export interface ExperimentInfo {
-  id: string; name: string; suiteId: string; configIds: string[]; repeats: number; judge: boolean;
+  id: string; name: string; datasetId: string; variantIds: string[]; repeats: number; judge: boolean;
   status: 'running' | 'done'; createdAt: string; finishedAt: string | null;
 }
 export interface Results {
   experiment: ExperimentInfo & { judgeAvailable: boolean };
-  suite: { id: string; name: string; description: string };
-  leads: { id: string; title: string; difficulty: string }[];
-  configs: AgentConfig[];
-  perConfig: PerConfig[];
+  dataset: { id: string; name: string; description: string };
+  testCases: { id: string; title: string; difficulty: string }[];
+  variants: AgentVariant[];
+  perVariant: PerVariant[];
   comparisons: Comparison[];
   runs: RunSummary[];
   progress: { total: number; finished: number };
@@ -68,7 +68,7 @@ export interface RunDetail extends RunSummary {
   inputTokens: number | null; outputTokens: number | null; rawOutput: string | null; output: Record<string, unknown> | null;
   checkResults: { id: CheckId; pass: boolean; reason: string }[];
   judge: { score: number | null; reasoning: string; model: string; skipped?: string } | null;
-  trace: TraceStep[]; lead: Lead | null; config: AgentConfig | null;
+  trace: TraceStep[]; testCase: TestCase | null; variant: AgentVariant | null;
 }
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
@@ -81,17 +81,17 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  models: () => http<{ models: string[]; source: 'openai' | 'suite'; notice: string | null }>('/api/models'),
-  suites: () => http<(Suite & { skills: string[] })[]>('/api/suites'),
-  suite: (id: string) => http<Suite>(`/api/suites/${id}`),
-  addDatasetEntry: (id: string, body: DatasetEntryInput) =>
-    http<{ suite: Suite; entry: Lead }>(`/api/suites/${id}/entries`, { method: 'POST', body: JSON.stringify(body) }),
-  updateSuiteContent: (id: string, body: SuiteContentUpdate) =>
-    http<Suite>(`/api/suites/${id}/content`, { method: 'PATCH', body: JSON.stringify(body) }),
+  models: () => http<{ models: string[]; source: 'openai' | 'dataset'; notice: string | null }>('/api/models'),
+  datasets: () => http<(Dataset & { skills: string[] })[]>('/api/datasets'),
+  dataset: (id: string) => http<Dataset>(`/api/datasets/${id}`),
+  addTestCase: (id: string, body: CreateTestCaseInput) =>
+    http<{ dataset: Dataset; entry: TestCase }>(`/api/datasets/${id}/test-cases`, { method: 'POST', body: JSON.stringify(body) }),
+  updateDatasetContent: (id: string, body: DatasetContentUpdate) =>
+    http<Dataset>(`/api/datasets/${id}/content`, { method: 'PATCH', body: JSON.stringify(body) }),
   experiments: () => http<ExperimentListItem[]>('/api/experiments'),
   results: (id: string) => http<Results>(`/api/experiments/${id}`),
   run: (id: string) => http<RunDetail>(`/api/runs/${id}`),
-  create: (body: { name?: string; suiteId: string; configIds: string[]; repeats: number; judge: boolean; variants?: ExperimentVariant[]; leadIds?: string[] }) =>
+  create: (body: { name?: string; datasetId: string; variantIds: string[]; repeats: number; judge: boolean; variants?: AgentVariantInput[]; testCaseIds?: string[] }) =>
     http<{ id: string }>('/api/experiments', { method: 'POST', body: JSON.stringify(body) }),
   events: (id: string) => new EventSource(`/api/experiments/${id}/events`),
 };
@@ -100,7 +100,7 @@ export const pct = (x: number | null | undefined, digits = 0) => (x == null ? '�
 export const pts = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${Math.abs(x * 100).toFixed(0)} pts`;
 export const usd = (x: number | null | undefined) => (x == null ? '–' : x < 0.01 ? `$${x.toFixed(4)}` : `$${x.toFixed(2)}`);
 export const secs = (x: number | null | undefined) => (x == null ? '–' : `${x.toFixed(1)}s`);
-export const CONFIG_COLORS = ['var(--cfg-a)', 'var(--cfg-b)', 'var(--cfg-c)', 'var(--cfg-d)', 'var(--cfg-e)'];
+export const VARIANT_COLORS = ['var(--variant-a)', 'var(--variant-b)', 'var(--variant-c)', 'var(--variant-d)', 'var(--variant-e)'];
 export const VERDICT_META: Record<Verdict, { label: string; color: string; soft: string }> = {
   better: { label: 'Better', color: 'var(--pass)', soft: 'var(--pass-soft)' },
   worse: { label: 'Worse', color: 'var(--fail)', soft: 'var(--fail-soft)' },

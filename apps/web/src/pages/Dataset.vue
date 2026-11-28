@@ -1,19 +1,19 @@
 <template>
   <main class="page" v-if="s">
     <header class="head">
-      <div class="eyebrow">Evaluation suite</div>
-      <h1>Eval suites</h1>
+      <div class="eyebrow">Evaluation dataset</div>
+      <h1>Datasets</h1>
       <p class="subtitle">{{ s.name }}</p>
       <p class="muted lede" v-if="s.description">{{ s.description }}</p>
-      <div class="suite-overview"><span class="chip">{{ s.leads.length }} test cases</span><span class="chip">Expected outputs included</span><a class="suite-jump" href="#src-h">Edit prompt &amp; context ↓</a></div>
+      <div class="dataset-overview"><span class="chip">{{ s.testCases.length }} test cases</span><span class="chip">Expected outputs included</span><a class="dataset-jump" href="#src-h">Edit prompt &amp; context ↓</a></div>
     </header>
 
-    <!-- Tasks -->
+    <!-- Test cases -->
     <section class="section" aria-labelledby="tasks-h">
       <div class="section-head">
         <div class="head-text">
-          <h2 id="tasks-h">Dataset</h2>
-          <span class="muted">{{ s.leads.length }} test cases. Each pairs an input with its expected output.</span>
+          <h2 id="tasks-h">Test cases</h2>
+          <span class="muted">{{ s.testCases.length }} test cases. Each pairs an input with its expected output.</span>
         </div>
         <button
           ref="addBtn"
@@ -28,11 +28,11 @@
       </div>
 
       <div id="add-entry">
-        <DatasetEntryForm
+        <TestCaseForm
           v-if="adding"
           ref="entryForm"
           :key="s.id"
-          :suite-id="s.id"
+          :dataset-id="s.id"
           @saved="onEntrySaved"
           @close="closeAdd"
           @dirty="(d) => setDirty('entry', d)"
@@ -44,13 +44,13 @@
       <div class="filters card" role="search">
         <div class="field grow">
           <label for="task-q">Search test cases</label>
-          <input id="task-q" v-model="q" type="search" placeholder="Title, lead text, name, company…" />
+          <input id="task-q" v-model="q" type="search" placeholder="Title, input text, name, company…" />
         </div>
         <div class="field">
           <label for="task-d">Difficulty</label>
           <select id="task-d" v-model="diff">
-            <option value="">All ({{ s.leads.length }})</option>
-            <option v-for="d in DIFFS" :key="d" :value="d">{{ cap(d) }} ({{ s.leads.filter((l) => l.difficulty === d).length }})</option>
+            <option value="">All ({{ s.testCases.length }})</option>
+            <option v-for="d in DIFFS" :key="d" :value="d">{{ cap(d) }} ({{ s.testCases.filter((l) => l.difficulty === d).length }})</option>
           </select>
         </div>
         <div class="field">
@@ -62,16 +62,16 @@
         </div>
         <button class="btn" type="button" :disabled="!filtering" @click="reset">Reset</button>
       </div>
-      <p class="muted count" aria-live="polite">Showing {{ shown.length }} of {{ s.leads.length }} test cases</p>
+      <p class="muted count" aria-live="polite">Showing {{ shown.length }} of {{ s.testCases.length }} test cases</p>
 
       <div v-if="!shown.length" class="card empty">
         <p>No test cases match these filters.</p>
         <button class="btn" type="button" @click="reset">Clear filters</button>
       </div>
 
-      <div v-else class="grid leads">
-        <article v-for="l in shown" :id="`case-${l.id}`" :key="l.id" class="card lead" :class="{ fresh: added?.id === l.id }" tabindex="-1">
-          <div class="lead-top">
+      <div v-else class="grid testCases">
+        <article v-for="l in shown" :id="`case-${l.id}`" :key="l.id" class="card testCase" :class="{ fresh: added?.id === l.id }" tabindex="-1">
+          <div class="testCase-top">
             <h3>{{ l.title }} <span v-if="added?.id === l.id" class="chip on">New</span></h3>
             <span class="chip" :class="DIFF_CLASS[l.difficulty]">{{ l.difficulty }}</span>
           </div>
@@ -79,12 +79,12 @@
 
           <div class="io in">
             <div class="io-h">Input</div>
-            <pre :id="`lead-${l.id}-text`" class="text" :class="{ clamp: !open[l.id] }">{{ l.lead }}</pre>
+            <pre :id="`testCase-${l.id}-text`" class="text" :class="{ clamp: !open[l.id] }">{{ l.input }}</pre>
             <button
               class="link"
               type="button"
               :aria-expanded="!!open[l.id]"
-              :aria-controls="`lead-${l.id}-text`"
+              :aria-controls="`testCase-${l.id}-text`"
               @click="open[l.id] = !open[l.id]"
             >{{ open[l.id] ? 'Show less' : 'Show full submission' }}</button>
           </div>
@@ -129,75 +129,75 @@
     <section class="section" aria-labelledby="src-h">
       <div class="section-head">
         <h2 id="src-h">Prompt, skills &amp; memory</h2>
-        <span class="muted">Edit the instructions and context for future experiments. Task expectations stay unchanged.</span>
+        <span class="muted">Edit the instructions and context for future experiments. Test case expectations stay unchanged.</span>
       </div>
       <div :key="s.id" class="grid sources">
-        <SuiteContentEditor
-          :suite-id="s.id"
+        <DatasetContentEditor
+          :dataset-id="s.id"
           kind="prompt"
-          title="Task prompt"
+          title="Test case prompt"
           noun="prompt"
           :content="s.prompt"
-          @updated="applySuite"
+          @updated="applyDataset"
           @dirty="(d) => setDirty('prompt', d)"
-        >Shared instructions for every test case.</SuiteContentEditor>
-        <SuiteContentEditor
+        >Shared instructions for every test case.</DatasetContentEditor>
+        <DatasetContentEditor
           v-for="(body, name) in s.skillFiles"
           :key="`skill:${name}`"
-          :suite-id="s.id"
+          :dataset-id="s.id"
           kind="skill"
           :skill="String(name)"
           :title="`Skill · ${name}`"
           noun="skill"
           markdown
           :content="body"
-          @updated="applySuite"
+          @updated="applyDataset"
           @dirty="(d) => setDirty(`skill:${name}`, d)"
         >
           Available when the experiment includes this skill.
           Install only puts it in the run's Hermes home, and the agent may skip it.
           Preload injects the rules into context up front.
-        </SuiteContentEditor>
-        <SuiteContentEditor
-          :suite-id="s.id"
+        </DatasetContentEditor>
+        <DatasetContentEditor
+          :dataset-id="s.id"
           kind="memory"
           title="Memory seed"
           noun="memory seed"
           markdown
           :content="s.memorySeed"
-          @updated="applySuite"
+          @updated="applyDataset"
           @dirty="(d) => setDirty('memory', d)"
         >
           Written to MEMORY.md in the run's Hermes home when memory is on. It gives the agent customer context.
-        </SuiteContentEditor>
+        </DatasetContentEditor>
       </div>
     </section>
   </main>
 
   <main v-else-if="error" class="page">
     <div class="card state" role="alert">
-      <h2>Could not load eval suite</h2>
+      <h2>Could not load dataset</h2>
       <p class="muted">{{ error }}</p>
       <button class="btn btn-primary" type="button" @click="load">Try again</button>
     </div>
   </main>
   <main v-else-if="loading" class="page">
-    <p class="muted" role="status"><span class="dot pulse" style="background: var(--accent)" /> Loading eval suite…</p>
+    <p class="muted" role="status"><span class="dot pulse" style="background: var(--accent)" /> Loading dataset…</p>
   </main>
   <main v-else class="page">
-    <div class="card state"><p class="muted">No task suite found.</p></div>
+    <div class="card state"><p class="muted">No dataset found.</p></div>
   </main>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
-import { api, Lead, Suite } from '../api';
-import DatasetEntryForm from '../components/DatasetEntryForm.vue';
-import SuiteContentEditor from '../components/SuiteContentEditor.vue';
+import { api, TestCase, Dataset } from '../api';
+import TestCaseForm from '../components/TestCaseForm.vue';
+import DatasetContentEditor from '../components/DatasetContentEditor.vue';
 
 const props = defineProps<{ id?: string }>();
-const s = ref<Suite | null>(null);
+const s = ref<Dataset | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 
@@ -205,8 +205,8 @@ async function load() {
   loading.value = true;
   error.value = null;
   try {
-    const id = props.id || (await api.suites())[0]?.id;
-    const next = id ? await api.suite(id) : null;
+    const id = props.id || (await api.datasets())[0]?.id;
+    const next = id ? await api.dataset(id) : null;
     if (next?.id !== s.value?.id) {
       dirty.value = {};
       adding.value = false;
@@ -226,8 +226,8 @@ async function load() {
 onMounted(load);
 watch(() => props.id, load);
 
-// Source editing. Each editor keeps its own draft; replacing the suite only updates props.
-function applySuite(next: Suite) {
+// Source editing. Each editor keeps its own draft; replacing the dataset only updates props.
+function applyDataset(next: Dataset) {
   if (s.value && next.id !== s.value.id) return;
   s.value = next;
 }
@@ -250,28 +250,28 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
 const codeChecks = [
   { name: 'Extraction', desc: 'First name and company match the expected values.' },
-  { name: 'Lead label', desc: "Matches the task’s expected hot, warm or cold score." },
+  { name: 'Lead label', desc: "Matches the test case’s expected hot, warm or cold score." },
   { name: 'Channel', desc: "Matches the expected channel, including none for an unsubscribe." },
   { name: 'Reply rules', desc: 'Greets by first name, under 80 words, booking link, no pricing, required mentions.' },
 ];
 
-// Tasks filtering
-const DIFFS: Lead['difficulty'][] = ['easy', 'medium', 'hard'];
-const DIFF_CLASS: Record<Lead['difficulty'], string> = { easy: 'pass', medium: 'warn', hard: 'fail' };
+// Test cases filtering
+const DIFFS: TestCase['difficulty'][] = ['easy', 'medium', 'hard'];
+const DIFF_CLASS: Record<TestCase['difficulty'], string> = { easy: 'pass', medium: 'warn', hard: 'fail' };
 const SCORE_CLASS: Record<string, string> = { hot: 'fail', warm: 'warn', cold: 'on' };
 const q = ref('');
 const diff = ref('');
 const score = ref('');
 const open = ref<Record<string, boolean>>({});
-const scores = computed(() => [...new Set((s.value?.leads ?? []).map((l) => l.expected.score))]);
+const scores = computed(() => [...new Set((s.value?.testCases ?? []).map((l) => l.expected.score))]);
 const filtering = computed(() => !!(q.value.trim() || diff.value || score.value));
-const haystack = (l: Lead) =>
-  [l.id, l.title, l.lead, l.difficulty, l.expected.company, l.expected.score, l.expected.channel, ...l.expected.name, ...(l.expected.reply.mustMention ?? [])]
+const haystack = (l: TestCase) =>
+  [l.id, l.title, l.input, l.difficulty, l.expected.company, l.expected.score, l.expected.channel, ...l.expected.name, ...(l.expected.reply.mustMention ?? [])]
     .join(' ')
     .toLowerCase();
 const shown = computed(() => {
   const term = q.value.trim().toLowerCase();
-  return (s.value?.leads ?? []).filter(
+  return (s.value?.testCases ?? []).filter(
     (l) => (!diff.value || l.difficulty === diff.value) && (!score.value || l.expected.score === score.value) && (!term || haystack(l).includes(term)),
   );
 });
@@ -286,7 +286,7 @@ const adding = ref(false);
 const entryBusy = ref(false);
 const added = ref<{ id: string; title: string } | null>(null);
 const addBtn = ref<HTMLButtonElement | null>(null);
-const entryForm = ref<InstanceType<typeof DatasetEntryForm> | null>(null);
+const entryForm = ref<InstanceType<typeof TestCaseForm> | null>(null);
 function toggleAdd() {
   if (entryBusy.value) return;
   if (adding.value) return entryForm.value?.cancel(); // confirms when dirty, then emits close
@@ -299,9 +299,9 @@ async function closeAdd() {
   await nextTick();
   addBtn.value?.focus();
 }
-async function onEntrySaved(next: Suite, entry: Lead) {
+async function onEntrySaved(next: Dataset, entry: TestCase) {
   entryBusy.value = false;
-  applySuite(next);
+  applyDataset(next);
   adding.value = false;
   reset();
   added.value = { id: entry.id, title: entry.title };
@@ -318,8 +318,8 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 <style scoped>
 .head h1 { margin: 6px 0 2px; }
-.suite-overview { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
-.suite-jump { color: var(--accent); font-size: 13px; font-weight: 600; margin-left: auto; }
+.dataset-overview { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.dataset-jump { color: var(--accent); font-size: 13px; font-weight: 600; margin-left: auto; }
 #src-h { scroll-margin-top: 130px; }
 .sources { grid-template-columns: 1fr; gap: 10px; }
 .subtitle { margin: 0; font-size: 16px; font-weight: 600; color: var(--muted); }
@@ -349,16 +349,16 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 .head-text { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
 .ok { margin: 0; font-size: 13px; color: var(--pass); font-weight: 500; }
 .ok.shown { margin-bottom: 10px; }
-.lead.fresh { border-color: var(--accent); }
-.lead:focus-visible, .lead.fresh:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.testCase.fresh { border-color: var(--accent); }
+.testCase:focus-visible, .testCase.fresh:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .empty, .state { padding: 28px 22px; display: grid; gap: 10px; justify-items: start; }
 .empty p, .state p { margin: 0; }
 
-/* Lead cards */
-.leads { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
-.lead { padding: 16px 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
-.lead-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.lead-top h3 { min-width: 0; }
+/* TestCase cards */
+.testCases { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.testCase { padding: 16px 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.testCase-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.testCase-top h3 { min-width: 0; }
 .io { border-radius: 10px; padding: 10px 12px; min-width: 0; }
 .io.in { background: var(--surface-2); }
 .io.out { border: 1px solid var(--pass); background: var(--pass-soft); }

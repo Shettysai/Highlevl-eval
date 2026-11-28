@@ -1,0 +1,17 @@
+{
+  "id": "04-text-no-calls",
+  "title": "Text only, no calls",
+  "difficulty": "medium",
+  "expected": {
+    "name": [
+      "Raj"
+    ],
+    "company": "Patel Realty",
+    "score": "hot",
+    "channel": "sms",
+    "reply": {
+      "send": true
+    }
+  },
+  "input": "From: Raj Patel <raj@patelrealty.example>\nPhone: +1 555 0142\nCompany: Patel Realty\nMessage: Need follow-up automation for open-house visitors. $800 a month is fine and we want to start next month. Text me please, no calls, I'm always at showings."
+}

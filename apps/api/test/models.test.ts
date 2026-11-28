@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModelsService } from '../src/experiments/models.service';
 import { ExperimentsService } from '../src/experiments/experiments.service';
-import { LoadedSuite, SuitesService } from '../src/suites/suites.service';
+import { LoadedDataset, DatasetsService } from '../src/datasets/datasets.service';
 import { DbService } from '../src/db/db.service';
 import { HermesRunnerService } from '../src/runs/hermes-runner.service';
 import { JudgeService } from '../src/scoring/judge.service';
 
-const suite = {
-  id: 'synthetic', configs: [{ id: 'baseline', model: 'gpt-4.1-mini' }],
-  leads: [], skillFiles: {}, memorySeed: null,
-} as unknown as LoadedSuite;
-const suites = { list: () => [suite], get: () => suite } as unknown as SuitesService;
+const dataset = {
+  id: 'synthetic', variants: [{ id: 'baseline', model: 'gpt-4.1-mini' }],
+  testCases: [], skillFiles: {}, memorySeed: null,
+} as unknown as LoadedDataset;
+const datasets = { list: () => [dataset], get: () => dataset } as unknown as DatasetsService;
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -22,7 +22,7 @@ describe('OpenAI model catalog', () => {
       { id: 'text-embedding-3-small' }, { id: 'gpt-image-1' }, { id: 'gpt-5-mini' },
     ] }) });
     vi.stubGlobal('fetch', fetcher);
-    const service = new ModelsService(suites);
+    const service = new ModelsService(datasets);
     const [one, two] = await Promise.all([service.list(), service.list()]);
     expect(one).toEqual({ models: ['gpt-4.1-mini', 'gpt-5-mini', 'o3'], source: 'openai', notice: null });
     expect(two).toEqual(one);
@@ -31,11 +31,11 @@ describe('OpenAI model catalog', () => {
     expect(fetcher.mock.calls[0][0]).toBe('https://api.openai.com/v1/models');
   });
 
-  it('keeps suite models usable without exposing provider error details', async () => {
+  it('keeps dataset models usable without exposing provider error details', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'synthetic-key');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('sensitive provider error')));
-    const result = await new ModelsService(suites).list();
-    expect(result.source).toBe('suite');
+    const result = await new ModelsService(datasets).list();
+    expect(result.source).toBe('dataset');
     expect(result.models).toEqual(['gpt-4.1-mini']);
     expect(result.notice).toContain('enter a model ID');
     expect(JSON.stringify(result)).not.toContain('sensitive');
@@ -44,7 +44,7 @@ describe('OpenAI model catalog', () => {
   it('does not call the provider when no key is configured', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
-    expect((await new ModelsService(suites).list()).source).toBe('suite');
+    expect((await new ModelsService(datasets).list()).source).toBe('dataset');
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
@@ -52,14 +52,14 @@ describe('OpenAI model catalog', () => {
 describe('custom experiment models', () => {
   function setup() {
     const db = { insertExperiment: vi.fn(), getExperiment: vi.fn(() => ({ id: 'test' })) };
-    const service = new ExperimentsService(db as unknown as DbService, suites,
+    const service = new ExperimentsService(db as unknown as DbService, datasets,
       {} as HermesRunnerService, { available: false } as JudgeService);
     return { db, service };
   }
-  const dto = (model: unknown) => ({ suiteId: 'synthetic', configIds: ['custom-1'], repeats: 1, judge: false,
+  const dto = (model: unknown) => ({ datasetId: 'synthetic', variantIds: ['custom-1'], repeats: 1, judge: false,
     variants: [{ id: 'custom-1', model: model as string, memory: false, skill: null }] });
 
-  it('accepts and snapshots a model absent from suite presets', () => {
+  it('accepts and snapshots a model absent from dataset presets', () => {
     const { service, db } = setup();
     service.create(dto('gpt-5-mini'));
     expect(db.insertExperiment.mock.calls[0][1][0]).toMatchObject({ model: 'gpt-5-mini', toolsets: ['file'] });

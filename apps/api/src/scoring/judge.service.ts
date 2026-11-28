@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { JudgeResult, Lead } from '../types';
+import { JudgeResult, TestCase } from '../types';
 
 const MODEL = process.env.JUDGE_MODEL ?? 'claude-haiku-4-5';
 // USD per million tokens for the default judge model. Used only to show judging cost next to agent cost.
@@ -26,8 +26,8 @@ export class JudgeService {
     return Boolean(process.env.ANTHROPIC_API_KEY);
   }
 
-  async grade(lead: Lead, reply: string): Promise<JudgeResult> {
-    if (!lead.expected.reply.send) return { score: null, reasoning: '', model: MODEL, skipped: 'no reply expected for this lead' };
+  async grade(testCase: TestCase, reply: string): Promise<JudgeResult> {
+    if (!testCase.expected.reply.send) return { score: null, reasoning: '', model: MODEL, skipped: 'no reply expected for this lead' };
     if (!reply.trim()) return { score: null, reasoning: '', model: MODEL, skipped: 'agent wrote no reply' };
     if (!this.available) return { score: null, reasoning: '', model: MODEL, skipped: 'ANTHROPIC_API_KEY not set' };
 
@@ -39,7 +39,7 @@ export class JudgeService {
         max_tokens: 300,
         temperature: 0,
         system: RUBRIC,
-        messages: [{ role: 'user', content: `LEAD:\n${lead.lead}\n\nREPLY:\n${reply}` }],
+        messages: [{ role: 'user', content: `LEAD:\n${testCase.input}\n\nREPLY:\n${reply}` }],
       }),
     });
     if (!res.ok) throw new Error(`judge HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);

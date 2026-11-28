@@ -1,0 +1,17 @@
+{
+  "id": "05-buried-budget",
+  "title": "Budget buried mid-paragraph",
+  "difficulty": "hard",
+  "expected": {
+    "name": [
+      "Emma"
+    ],
+    "company": "Clarke & Co Salons",
+    "score": "warm",
+    "channel": "email",
+    "reply": {
+      "send": true
+    }
+  },
+  "input": "From: Emma Clarke <emma@clarkesalons.example>\nCompany: Clarke & Co Salons\nMessage: We run four salons and our booking reminders are a mess. Our current tool, which we pay roughly $400 a month for, keeps double-booking clients and the support team never answers. We're not in a rush to switch, but I'd like to understand what else is out there before our renewal comes up at some point."
+}

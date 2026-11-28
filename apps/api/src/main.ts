@@ -10,11 +10,11 @@ import { ModelsService } from './experiments/models.service';
 import { ROOT } from './paths';
 import { HermesRunnerService } from './runs/hermes-runner.service';
 import { JudgeService } from './scoring/judge.service';
-import { SuitesService } from './suites/suites.service';
+import { DatasetsService } from './datasets/datasets.service';
 
 @Module({
   controllers: [ExperimentsController],
-  providers: [DbService, SuitesService, HermesRunnerService, JudgeService, ExperimentsService, ModelsService],
+  providers: [DbService, DatasetsService, HermesRunnerService, JudgeService, ExperimentsService, ModelsService],
 })
 class AppModule {}
 

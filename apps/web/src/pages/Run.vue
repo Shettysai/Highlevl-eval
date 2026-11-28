@@ -31,16 +31,16 @@
             <span v-else class="dot" :class="{ pulse: state.tone === 'run' }" aria-hidden="true" />
             {{ state.label }}
           </span>
-          <span v-if="r.lead" class="chip">{{ r.lead.difficulty }}</span>
-          <span v-if="r.config" class="chip">{{ r.config.name }}</span>
+          <span v-if="r.testCase" class="chip">{{ r.testCase.difficulty }}</span>
+          <span v-if="r.variant" class="chip">{{ r.variant.name }}</span>
         </div>
-        <h1>{{ r.lead?.title ?? 'Task details unavailable' }}</h1>
+        <h1>{{ r.testCase?.title ?? 'Test case details unavailable' }}</h1>
         <p class="summary">{{ summary }}</p>
 
         <dl class="setup">
-          <div><dt>Model</dt><dd class="mono">{{ r.config?.model ?? NA }}</dd></div>
+          <div><dt>Model</dt><dd class="mono">{{ r.variant?.model ?? NA }}</dd></div>
           <div><dt>Skill</dt><dd>{{ skillLabel }}</dd></div>
-          <div><dt>Memory</dt><dd>{{ r.config ? (r.config.memory ? 'On' : 'Off') : NA }}</dd></div>
+          <div><dt>Memory</dt><dd>{{ r.variant ? (r.variant.memory ? 'On' : 'Off') : NA }}</dd></div>
           <div><dt>Repeat</dt><dd class="num">{{ r.repeat }}</dd></div>
         </dl>
 
@@ -70,14 +70,14 @@
         </div>
       </section>
 
-      <!-- 1. Task -->
+      <!-- 1. Test case -->
       <section class="step" aria-labelledby="s-task">
-        <h2 id="s-task"><span class="n" aria-hidden="true">1</span>The task and the reply</h2>
+        <h2 id="s-task"><span class="n" aria-hidden="true">1</span>The test case and the reply</h2>
         <div class="io">
           <div class="card card-pad">
-            <div class="eyebrow">Task input</div>
-            <pre v-if="r.lead" class="prose lead">{{ r.lead.lead }}</pre>
-            <p v-else class="muted">Task input unavailable.</p>
+            <div class="eyebrow">Test case input</div>
+            <pre v-if="r.testCase" class="prose testCase">{{ r.testCase.input }}</pre>
+            <p v-else class="muted">Test case input unavailable.</p>
           </div>
           <div class="card card-pad">
             <div class="eyebrow">Agent reply<template v-if="replyText"> · {{ wordCount }} words</template></div>
@@ -100,13 +100,13 @@
         </div>
         <div class="card card-pad flow-card">
           <div class="flow-col">
-            <!-- Setup context: configuration before the task. Not a trace step, not selectable. -->
+            <!-- Setup context: variant before the test case. Not a trace step, not selectable. -->
             <div class="setupnode">
               <div class="eyebrow">Setup context · not a trace step</div>
               <dl class="setup-mini">
-                <div><dt>Model</dt><dd class="mono">{{ r.config?.model ?? NA }}</dd></div>
+                <div><dt>Model</dt><dd class="mono">{{ r.variant?.model ?? NA }}</dd></div>
                 <div><dt>Skill</dt><dd>{{ skillLabel }}</dd></div>
-                <div><dt>Memory</dt><dd>{{ r.config ? (r.config.memory ? 'On' : 'Off') : NA }}</dd></div>
+                <div><dt>Memory</dt><dd>{{ r.variant ? (r.variant.memory ? 'On' : 'Off') : NA }}</dd></div>
               </dl>
               <p>{{ skillNote }}</p>
               <p class="muted">
@@ -185,7 +185,7 @@
       <section class="step" aria-labelledby="s-fields">
         <h2 id="s-fields"><span class="n" aria-hidden="true">3</span>Expected vs actual</h2>
         <div class="card card-pad">
-          <p v-if="!r.lead" class="muted">Expected values unavailable.</p>
+          <p v-if="!r.testCase" class="muted">Expected values unavailable.</p>
           <template v-else>
             <table class="fields">
               <thead><tr><th scope="col">Field</th><th scope="col">Expected</th><th scope="col">Actual</th><th scope="col">Result</th></tr></thead>
@@ -380,19 +380,19 @@ const toolCalls = computed(() => r.value!.trace.filter((s) => s.kind === 'tool_c
 const skillViews = computed(() => toolCalls.value.filter((s) => s.tool === 'skill_view').length);
 
 const skillMode = computed<'none' | 'preload' | 'discover' | 'unknown'>(() => {
-  const c = r.value!.config;
+  const c = r.value!.variant;
   if (!c) return 'unknown';
   if (!c.skills.length) return 'none';
   return c.skillMode === 'discover' ? 'discover' : 'preload';
 });
 const skillLabel = computed(() => ({ none: 'No skill', preload: 'Preloaded', discover: 'Install only', unknown: NA })[skillMode.value]);
 const skillNote = computed(() => {
-  const names = r.value!.config?.skills.join(', ') ?? '';
+  const names = r.value!.variant?.skills.join(', ') ?? '';
   switch (skillMode.value) {
     case 'none':
       return 'This setup has no skill.';
     case 'preload':
-      return `Skill ${names} was preloaded into the agent context before the task. The model does not need a skill_view call to use it.`;
+      return `Skill ${names} was preloaded into the agent context before the test case. The model does not need a skill_view call to use it.`;
     case 'discover':
       return `Skill ${names} was installed without preloading. The model can load it with skill_view when it chooses.${
         r.value!.trace.length && skillViews.value === 0 ? ' The stored trace has no skill_view call.' : ''
@@ -437,8 +437,8 @@ const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/&/g, 'and').
 
 const fields = computed(() => {
   const x = r.value!;
-  if (!x.lead) return [];
-  const e = x.lead.expected;
+  if (!x.testCase) return [];
+  const e = x.testCase.expected;
   const o = x.output ?? {};
   const graded = done.value;
   const missing = graded ? 'Not written' : x.status === 'error' ? 'Unavailable' : 'Not available yet';
@@ -624,12 +624,12 @@ const ids = computed(() => {
   return [
     { k: 'Run ID', v: x.id },
     { k: 'Experiment ID', v: x.experimentId },
-    { k: 'Config ID', v: x.configId },
-    { k: 'Lead ID', v: x.leadId },
+    { k: 'Variant ID', v: x.variantId },
+    { k: 'Test case ID', v: x.testCaseId },
     { k: 'Status', v: x.status },
     { k: 'Started at', v: x.startedAt ?? NA },
-    { k: 'Skills', v: x.config?.skills.join(', ') || 'none' },
-    { k: 'Toolsets', v: x.config?.toolsets.join(', ') || NA },
+    { k: 'Skills', v: x.variant?.skills.join(', ') || 'none' },
+    { k: 'Toolsets', v: x.variant?.toolsets.join(', ') || NA },
   ];
 });
 const rawTrace = computed(() => JSON.stringify(r.value!.trace, null, 2));
@@ -704,7 +704,7 @@ const rawTrace = computed(() => JSON.stringify(r.value!.trace, null, 2));
 .io { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .io > .card { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .prose { margin: 0; font-family: inherit; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.lead { padding-left: 12px; border-left: 3px solid var(--accent); }
+.testCase { padding-left: 12px; border-left: 3px solid var(--accent); }
 .plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
 .code { font-family: var(--mono); font-size: 12px; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; max-height: 420px; overflow: auto; }
 
@@ -714,10 +714,10 @@ const rawTrace = computed(() => JSON.stringify(r.value!.trace, null, 2));
 .sep { color: var(--faint); }
 
 /* Trace graph. Each kind sets --k; shape comes from the icon tile. */
-.k-prompt { --k: var(--cfg-c); }
+.k-prompt { --k: var(--variant-c); }
 .k-tool { --k: var(--accent); }
 .k-result { --k: var(--warn); }
-.k-message { --k: var(--cfg-d); }
+.k-message { --k: var(--variant-d); }
 .final { --k: var(--pass); }
 .tool { color: var(--accent); overflow-wrap: anywhere; }
 

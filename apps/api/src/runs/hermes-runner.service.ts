@@ -3,8 +3,8 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { HERMES_PYTHON, RUNNER_SCRIPT, RUNS_DIR } from '../paths';
-import { LoadedSuite } from '../suites/suites.service';
-import { AgentConfig, Lead, TraceStep } from '../types';
+import { LoadedDataset } from '../datasets/datasets.service';
+import { AgentVariant, TestCase, TraceStep } from '../types';
 
 export interface AgentRunResult {
   rawOutput: string | null;
@@ -21,14 +21,14 @@ const RUN_TIMEOUT_MS = Number(process.env.RUN_TIMEOUT_MS ?? 180_000);
 const clip = (s: string, n = 4000) => (s.length > n ? `${s.slice(0, n)}… [${s.length - n} more chars]` : s);
 
 /**
- * Runs one task under one configuration in its own Hermes home and workspace.
- * Nothing is shared between runs: skills and memory are copied in only when the config asks for them.
+ * Runs one test case under one variant in its own Hermes home and workspace.
+ * Nothing is shared between runs: skills and memory are copied in only when the variant asks for them.
  */
 @Injectable()
 export class HermesRunnerService {
   private readonly log = new Logger(HermesRunnerService.name);
 
-  async run(runId: string, suite: LoadedSuite, config: AgentConfig, lead: Lead): Promise<AgentRunResult> {
+  async run(runId: string, dataset: LoadedDataset, variant: AgentVariant, testCase: TestCase): Promise<AgentRunResult> {
     const base = path.join(RUNS_DIR, runId);
     const home = path.join(base, 'home');
     const ws = path.join(base, 'workspace');
@@ -36,25 +36,25 @@ export class HermesRunnerService {
     fs.mkdirSync(ws, { recursive: true });
     fs.mkdirSync(home, { recursive: true });
 
-    for (const skill of config.skills) {
+    for (const skill of variant.skills) {
       const dest = path.join(home, 'skills', skill);
       fs.mkdirSync(dest, { recursive: true });
-      fs.writeFileSync(path.join(dest, 'SKILL.md'), suite.skillFiles[skill]);
+      fs.writeFileSync(path.join(dest, 'SKILL.md'), dataset.skillFiles[skill]);
     }
-    if (config.memory && suite.memorySeed) {
+    if (variant.memory && dataset.memorySeed) {
       fs.mkdirSync(path.join(home, 'memories'), { recursive: true });
-      fs.writeFileSync(path.join(home, 'memories', 'MEMORY.md'), suite.memorySeed);
+      fs.writeFileSync(path.join(home, 'memories', 'MEMORY.md'), dataset.memorySeed);
     }
-    fs.writeFileSync(path.join(ws, 'lead.md'), lead.lead + '\n');
+    fs.writeFileSync(path.join(ws, 'input.md'), testCase.input + '\n');
 
     const spec = {
       hermesHome: home,
       workspace: ws,
-      model: config.model,
-      prompt: suite.prompt,
-      toolsets: config.toolsets,
-      memory: config.memory,
-      preloadSkills: (config.skillMode ?? 'preload') === 'preload' ? config.skills.map((s) => path.basename(s)) : [],
+      model: variant.model,
+      prompt: dataset.prompt,
+      toolsets: variant.toolsets,
+      memory: variant.memory,
+      preloadSkills: (variant.skillMode ?? 'preload') === 'preload' ? variant.skills.map((s) => path.basename(s)) : [],
     };
     const started = Date.now();
     const { stdout, stderr, code } = await this.spawnRunner(spec);

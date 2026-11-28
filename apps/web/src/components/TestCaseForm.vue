@@ -58,12 +58,12 @@
         <legend>Input</legend>
         <div class="field">
           <div class="label-row">
-            <label :for="fid('lead')">Original submission <span class="req" aria-hidden="true">*</span></label>
-            <span class="counter num" :class="{ over: f.lead.length > MAX.lead }">{{ f.lead.length.toLocaleString() }} / {{ MAX.lead.toLocaleString() }}</span>
+            <label :for="fid('input')">Original submission <span class="req" aria-hidden="true">*</span></label>
+            <span class="counter num" :class="{ over: f.input.length > MAX.input }">{{ f.input.length.toLocaleString() }} / {{ MAX.input.toLocaleString() }}</span>
           </div>
-          <textarea :id="fid('lead')" v-model="f.lead" rows="8" required v-bind="aria('lead', 'hint')" />
-          <p :id="hid('lead')" class="muted hint">Paste the lead's message as received. The text is saved exactly, including spaces and line breaks.</p>
-          <p v-if="err('lead')" :id="eid('lead')" class="invalid">{{ err('lead') }}</p>
+          <textarea :id="fid('input')" v-model="f.input" rows="8" required v-bind="aria('input', 'hint')" />
+          <p :id="hid('input')" class="muted hint">Paste the customer's message as received. The text is saved exactly, including spaces and line breaks.</p>
+          <p v-if="err('input')" :id="eid('input')" class="invalid">{{ err('input') }}</p>
         </div>
       </fieldset>
 
@@ -154,12 +154,12 @@ let seq = 0;
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { api, DatasetEntryInput, Lead, Suite } from '../api';
+import { api, CreateTestCaseInput, TestCase, Dataset } from '../api';
 
-type Key = 'title' | 'lead' | 'names' | 'company' | 'score' | 'channel' | 'reply' | 'mentions';
-const ORDER: Key[] = ['title', 'lead', 'names', 'company', 'score', 'channel', 'reply', 'mentions'];
-const MAX = { title: 160, lead: 20000, names: 10, name: 100, company: 200, mentions: 20, mention: 160 };
-const DIFFS: Lead['difficulty'][] = ['easy', 'medium', 'hard'];
+type Key = 'title' | 'input' | 'names' | 'company' | 'score' | 'channel' | 'reply' | 'mentions';
+const ORDER: Key[] = ['title', 'input', 'names', 'company', 'score', 'channel', 'reply', 'mentions'];
+const MAX = { title: 160, input: 20000, names: 10, name: 100, company: 200, mentions: 20, mention: 160 };
+const DIFFS: TestCase['difficulty'][] = ['easy', 'medium', 'hard'];
 const SCORES = ['hot', 'warm', 'cold'] as const;
 const CHANNELS = [
   { v: 'email', label: 'Email' },
@@ -168,8 +168,8 @@ const CHANNELS = [
   { v: 'none', label: 'None (do not contact)' },
 ] as const;
 
-const props = defineProps<{ suiteId: string }>();
-const emit = defineEmits<{ saved: [suite: Suite, entry: Lead]; close: []; dirty: [dirty: boolean]; busy: [busy: boolean] }>();
+const props = defineProps<{ datasetId: string }>();
+const emit = defineEmits<{ saved: [dataset: Dataset, entry: TestCase]; close: []; dirty: [dirty: boolean]; busy: [busy: boolean] }>();
 
 const uid = `def-${++seq}`;
 const ids = { h: `${uid}-h`, sum: `${uid}-sum`, reply: `${uid}-reply` };
@@ -179,8 +179,8 @@ const eid = (k: Key) => `${uid}-${k}-err`;
 
 const f = reactive({
   title: '',
-  difficulty: 'medium' as Lead['difficulty'],
-  lead: '',
+  difficulty: 'medium' as TestCase['difficulty'],
+  input: '',
   names: '',
   company: '',
   score: '',
@@ -226,8 +226,8 @@ const errors = computed(() => {
   if (!title) e.title = 'Enter a title.';
   else if (title.length > MAX.title) e.title = `Shorten the title to ${MAX.title} characters or fewer.`;
 
-  if (!f.lead.trim()) e.lead = 'Enter the original submission.';
-  else if (f.lead.length > MAX.lead) e.lead = `Shorten the submission by ${(f.lead.length - MAX.lead).toLocaleString()} characters.`;
+  if (!f.input.trim()) e.input = 'Enter the original submission.';
+  else if (f.input.length > MAX.input) e.input = `Shorten the submission by ${(f.input.length - MAX.input).toLocaleString()} characters.`;
 
   if (!names.value.length) e.names = 'Enter at least one accepted first name.';
   else if (names.value.length > MAX.names) e.names = `Use ${MAX.names} first names or fewer.`;
@@ -258,7 +258,7 @@ function aria(k: Key, hint?: 'hint') {
 }
 
 const dirty = computed(
-  () => !!(f.title || f.lead || f.names || f.company || f.score || f.channel || f.reply || f.mentions) || f.difficulty !== 'medium',
+  () => !!(f.title || f.input || f.names || f.company || f.score || f.channel || f.reply || f.mentions) || f.difficulty !== 'medium',
 );
 watch(dirty, (d) => emit('dirty', d), { immediate: true });
 watch(busy, (b) => emit('busy', b));
@@ -283,10 +283,10 @@ async function save() {
   }
   const send = f.reply === 'send';
   const must = send ? mentions.value : [];
-  const body: DatasetEntryInput = {
+  const body: CreateTestCaseInput = {
     title: f.title.trim(),
     difficulty: f.difficulty,
-    lead: f.lead,
+    input: f.input,
     expected: {
       name: names.value,
       company: f.company.trim(),
@@ -297,8 +297,8 @@ async function save() {
   };
   busy.value = true;
   try {
-    const res = await api.addDatasetEntry(props.suiteId, body);
-    emit('saved', res.suite, res.entry);
+    const res = await api.addTestCase(props.datasetId, body);
+    emit('saved', res.dataset, res.entry);
   } catch (e) {
     serverError.value = e instanceof Error ? e.message : String(e);
     busy.value = false;

@@ -6,21 +6,21 @@ import { HermesRunnerService } from '../runs/hermes-runner.service';
 import { parseResult, runChecks, summarise } from '../scoring/checks';
 import { JudgeService } from '../scoring/judge.service';
 import { pairedCompare, wilson } from '../stats/stats';
-import { LoadedSuite, SuitesService } from '../suites/suites.service';
-import { AgentConfig, CHECK_IDS, CheckResult, JudgeResult } from '../types';
+import { LoadedDataset, DatasetsService } from '../datasets/datasets.service';
+import { AgentVariant, CHECK_IDS, CheckResult, JudgeResult } from '../types';
 import { validModelId } from './models.service';
 
 export interface CreateExperimentDto {
   name?: string;
-  suiteId: string;
-  configIds: string[];
+  datasetId: string;
+  variantIds: string[];
   repeats: number;
   judge: boolean;
-  variants?: VariantInput[];
-  leadIds?: string[];
+  variants?: AgentVariantInput[];
+  testCaseIds?: string[];
 }
 
-interface VariantInput {
+interface AgentVariantInput {
   id: string;
   model: string;
   memory: boolean;
@@ -28,18 +28,18 @@ interface VariantInput {
   skillMode?: 'discover' | 'preload';
 }
 
-function resolveVariants(suite: LoadedSuite, variants: VariantInput[] | undefined): AgentConfig[] {
+function resolveVariants(dataset: LoadedDataset, variants: AgentVariantInput[] | undefined): AgentVariant[] {
   const inputs = variants === undefined ? [] : variants;
   if (!Array.isArray(inputs) || inputs.length > 12) throw new BadRequestException('provide at most 12 custom variants');
-  const seen = new Set(suite.configs.map((c) => c.id));
+  const seen = new Set(dataset.variants.map((c) => c.id));
   return inputs.map((v, i) => {
     if (!v || typeof v.id !== 'string' || !/^custom-[a-z0-9-]{1,40}$/.test(v.id) || seen.has(v.id))
       throw new BadRequestException('invalid or duplicate custom variant ID');
     seen.add(v.id);
     if (!validModelId(v.model)) throw new BadRequestException('enter a valid OpenAI model ID (up to 200 characters)');
-    if (typeof v.memory !== 'boolean' || (v.memory && !suite.memorySeed)) throw new BadRequestException('invalid memory setting');
-    if (v.skill !== null && (typeof v.skill !== 'string' || !Object.hasOwn(suite.skillFiles, v.skill)))
-      throw new BadRequestException('skill is not available for this suite');
+    if (typeof v.memory !== 'boolean' || (v.memory && !dataset.memorySeed)) throw new BadRequestException('invalid memory setting');
+    if (v.skill !== null && (typeof v.skill !== 'string' || !Object.hasOwn(dataset.skillFiles, v.skill)))
+      throw new BadRequestException('skill is not available for this dataset');
     if (v.skill !== null && v.skillMode !== 'discover' && v.skillMode !== 'preload')
       throw new BadRequestException('choose Install only or Preload for the selected skill');
     const label = v.skill === null ? 'No skill' : v.skillMode === 'discover' ? 'Install only' : 'Preload';
@@ -59,8 +59,8 @@ export interface RunEvent {
 
 export interface RunSummary {
   id: string;
-  configId: string;
-  leadId: string;
+  variantId: string;
+  testCaseId: string;
   repeat: number;
   status: RunRow['status'];
   passed: boolean | null;
@@ -83,51 +83,51 @@ export class ExperimentsService {
 
   constructor(
     private readonly db: DbService,
-    private readonly suites: SuitesService,
+    private readonly datasets: DatasetsService,
     private readonly runner: HermesRunnerService,
     private readonly judge: JudgeService,
   ) {}
 
   create(dto: CreateExperimentDto) {
-    const original = this.suites.get(dto.suiteId);
-    if (dto.leadIds !== undefined && (!Array.isArray(dto.leadIds) || !dto.leadIds.length
-      || dto.leadIds.some((id) => typeof id !== 'string' || !original.leads.some((lead) => lead.id === id))))
-      throw new BadRequestException('Select at least one task from this eval suite.');
-    const suite = { ...original, configs: [...original.configs, ...resolveVariants(original, dto.variants)],
-      leads: dto.leadIds === undefined ? original.leads : original.leads.filter((lead) => dto.leadIds!.includes(lead.id)) };
-    const ids = [...new Set(dto.configIds ?? [])];
-    if (ids.length < 1) throw new BadRequestException('pick at least one configuration');
-    for (const id of ids) if (!suite.configs.some((c) => c.id === id)) throw new BadRequestException(`unknown config ${id}`);
+    const original = this.datasets.get(dto.datasetId);
+    if (dto.testCaseIds !== undefined && (!Array.isArray(dto.testCaseIds) || !dto.testCaseIds.length
+      || dto.testCaseIds.some((id) => typeof id !== 'string' || !original.testCases.some((testCase) => testCase.id === id))))
+      throw new BadRequestException('Select at least one test case from this dataset.');
+    const dataset = { ...original, variants: [...original.variants, ...resolveVariants(original, dto.variants)],
+      testCases: dto.testCaseIds === undefined ? original.testCases : original.testCases.filter((testCase) => dto.testCaseIds!.includes(testCase.id)) };
+    const ids = [...new Set(dto.variantIds ?? [])];
+    if (ids.length < 1) throw new BadRequestException('pick at least one variant');
+    for (const id of ids) if (!dataset.variants.some((c) => c.id === id)) throw new BadRequestException(`unknown variant ${id}`);
     const repeats = Math.trunc(Number(dto.repeats));
     if (!(repeats >= 1 && repeats <= 20)) throw new BadRequestException('repeats must be 1-20');
 
     const exp: ExperimentRow = {
       id: randomUUID().slice(0, 8),
-      name: dto.name?.trim() || ids.map((id) => suite.configs.find((c) => c.id === id)!.name).join(' vs '),
-      suite_id: suite.id,
-      config_ids: JSON.stringify(ids),
+      name: dto.name?.trim() || ids.map((id) => dataset.variants.find((c) => c.id === id)!.name).join(' vs '),
+      dataset_id: dataset.id,
+      variant_ids: JSON.stringify(ids),
       repeats,
       judge: dto.judge && this.judge.available ? 1 : 0,
       status: 'running',
       created_at: new Date().toISOString(),
       finished_at: null,
     };
-    this.db.insertExperiment(exp, ids.map((id) => suite.configs.find((c) => c.id === id)!), suite.leads);
+    this.db.insertExperiment(exp, ids.map((id) => dataset.variants.find((c) => c.id === id)!), dataset.testCases);
 
-    // Interleave configs so a partial experiment is still a fair comparison.
+    // Interleave variants so a partial experiment is still a fair comparison.
     const runIds: string[] = [];
     for (let r = 1; r <= repeats; r++)
-      for (const lead of suite.leads)
-        for (const configId of ids) {
+      for (const testCase of dataset.testCases)
+        for (const variantId of ids) {
           const id = `${exp.id}-${runIds.length + 1}`;
-          this.db.insertRun({ id, experiment_id: exp.id, config_id: configId, lead_id: lead.id, repeat: r });
+          this.db.insertRun({ id, experiment_id: exp.id, variant_id: variantId, test_case_id: testCase.id, repeat: r });
           runIds.push(id);
         }
 
     let remaining = runIds.length;
     for (const id of runIds)
       this.enqueue(async () => {
-        await this.execute(id, suite, exp.judge === 1);
+        await this.execute(id, dataset, exp.judge === 1);
         if (--remaining === 0) this.db.finishExperiment(exp.id);
       });
     return this.db.getExperiment(exp.id);
@@ -151,21 +151,21 @@ export class ExperimentsService {
     }
   }
 
-  private async execute(runId: string, suite: LoadedSuite, useJudge: boolean) {
+  private async execute(runId: string, dataset: LoadedDataset, useJudge: boolean) {
     const row = this.db.getRun(runId)!;
-    const config = suite.configs.find((c) => c.id === row.config_id)!;
-    const lead = suite.leads.find((l) => l.id === row.lead_id)!;
+    const variant = dataset.variants.find((c) => c.id === row.variant_id)!;
+    const testCase = dataset.testCases.find((l) => l.id === row.test_case_id)!;
     this.db.updateRun(runId, { status: 'running', started_at: new Date().toISOString() });
     this.emit(runId);
     try {
-      const res = await this.runner.run(runId, suite, config, lead);
+      const res = await this.runner.run(runId, dataset, variant, testCase);
       const output = parseResult(res.rawOutput);
-      const checks = runChecks(lead, output, suite.bookingLink);
+      const checks = runChecks(testCase, output, dataset.bookingLink);
       const { pass, score } = summarise(checks);
       let judge: JudgeResult | null = null;
       if (useJudge) {
         try {
-          judge = await this.judge.grade(lead, String(output?.reply ?? ''));
+          judge = await this.judge.grade(testCase, String(output?.reply ?? ''));
         } catch (e) {
           judge = { score: null, reasoning: '', model: '', skipped: `judge failed: ${(e as Error).message}` };
         }
@@ -206,9 +206,9 @@ export class ExperimentsService {
         ...fromRow(e),
         total: r.progress.total,
         finished: r.progress.finished,
-        costUsd: r.perConfig.reduce((s, p) => s + p.costUsd, 0),
+        costUsd: r.perVariant.reduce((s, p) => s + p.costUsd, 0),
         headline: first ? { verdict: first.pass.verdict, diff: first.pass.diff } : null,
-        rates: r.perConfig.map((p) => ({ name: p.config.name, passRate: p.passRate, ci: p.ci, verdict: r.comparisons.find((c) => c.b === p.config.id)?.pass.verdict ?? null })),
+        rates: r.perVariant.map((p) => ({ name: p.variant.name, passRate: p.passRate, ci: p.ci, verdict: r.comparisons.find((c) => c.b === p.variant.id)?.pass.verdict ?? null })),
       };
     });
   }
@@ -217,7 +217,7 @@ export class ExperimentsService {
     const r = this.db.getRun(id);
     if (!r) throw new NotFoundException(`run ${id} not found`);
     const exp = this.db.getExperiment(r.experiment_id)!;
-    const suite = this.suites.get(exp.suite_id);
+    const dataset = this.datasets.get(exp.dataset_id);
     return {
       ...toSummary(r),
       experimentId: r.experiment_id,
@@ -231,8 +231,8 @@ export class ExperimentsService {
       checkResults: r.checks_json ? (JSON.parse(r.checks_json) as CheckResult[]) : [],
       judge: r.judge_json ? (JSON.parse(r.judge_json) as JudgeResult) : null,
       trace: r.trace_json ? JSON.parse(r.trace_json) : [],
-      lead: this.db.leadsFor(exp.id).find((l) => l.id === r.lead_id) ?? suite.leads.find((l) => l.id === r.lead_id) ?? null,
-      config: (this.db.configsFor(exp.id).find((c) => c.id === r.config_id) ?? suite.configs.find((c) => c.id === r.config_id)) ?? null,
+      testCase: this.db.testCasesFor(exp.id).find((l) => l.id === r.test_case_id) ?? dataset.testCases.find((l) => l.id === r.test_case_id) ?? null,
+      variant: (this.db.variantsFor(exp.id).find((c) => c.id === r.variant_id) ?? dataset.variants.find((c) => c.id === r.variant_id)) ?? null,
     };
   }
 
@@ -240,27 +240,27 @@ export class ExperimentsService {
   results(id: string) {
     const e = this.db.getExperiment(id);
     if (!e) throw new NotFoundException(`experiment ${id} not found`);
-    const original = this.suites.get(e.suite_id);
-    const storedLeads = this.db.leadsFor(id);
-    const suite = { ...original, leads: storedLeads.length ? storedLeads : original.leads };
-    const configIds = JSON.parse(e.config_ids) as string[];
-    const configs = new Map(suite.configs.map((c) => [c.id, c]));
-    for (const config of this.db.configsFor(id)) configs.set(config.id, config);
+    const original = this.datasets.get(e.dataset_id);
+    const storedTestCases = this.db.testCasesFor(id);
+    const dataset = { ...original, testCases: storedTestCases.length ? storedTestCases : original.testCases };
+    const variantIds = JSON.parse(e.variant_ids) as string[];
+    const variants = new Map(dataset.variants.map((c) => [c.id, c]));
+    for (const variant of this.db.variantsFor(id)) variants.set(variant.id, variant);
     const runs = this.db.runsFor(id);
     const done = runs.filter((r) => r.status === 'done');
     const judgeOf = (r: RunRow) => (r.judge_json ? (JSON.parse(r.judge_json) as JudgeResult).score : null);
     const checksOf = (r: RunRow) => Object.fromEntries((JSON.parse(r.checks_json ?? '[]') as CheckResult[]).map((c) => [c.id, c.pass]));
 
-    const perConfig = configIds.map((cid) => {
-      const mine = runs.filter((r) => r.config_id === cid);
-      const ok = done.filter((r) => r.config_id === cid);
+    const perVariant = variantIds.map((cid) => {
+      const mine = runs.filter((r) => r.variant_id === cid);
+      const ok = done.filter((r) => r.variant_id === cid);
       const k = ok.filter((r) => r.passed === 1).length;
       const judged = ok.map(judgeOf).filter((s): s is number => s != null);
       const checkRates = Object.fromEntries(
         CHECK_IDS.map((c) => [c, ok.length ? ok.filter((r) => checksOf(r)[c]).length / ok.length : null]),
       );
       return {
-        config: configs.get(cid)!,
+        variant: variants.get(cid)!,
         total: mine.length,
         done: ok.length,
         errors: mine.filter((r) => r.status === 'error').length,
@@ -278,12 +278,12 @@ export class ExperimentsService {
       };
     });
 
-    // Compare every config against the first one, pairing on (lead, repeat).
-    const key = (r: RunRow) => `${r.lead_id}#${r.repeat}`;
-    const base = configIds[0];
-    const baseRuns = new Map(done.filter((r) => r.config_id === base).map((r) => [key(r), r]));
-    const comparisons = configIds.slice(1).map((cid) => {
-      const pairs = done.filter((r) => r.config_id === cid && baseRuns.has(key(r))).map((b) => [baseRuns.get(key(b))!, b] as const);
+    // Compare every variant against the first one, pairing on (testCase, repeat).
+    const key = (r: RunRow) => `${r.test_case_id}#${r.repeat}`;
+    const base = variantIds[0];
+    const baseRuns = new Map(done.filter((r) => r.variant_id === base).map((r) => [key(r), r]));
+    const comparisons = variantIds.slice(1).map((cid) => {
+      const pairs = done.filter((r) => r.variant_id === cid && baseRuns.has(key(r))).map((b) => [baseRuns.get(key(b))!, b] as const);
       const metric = (f: (r: RunRow) => number | null) =>
         pairedCompare(pairs.map(([a, b]) => [f(a), f(b)]).filter((p): p is [number, number] => p[0] != null && p[1] != null));
       return {
@@ -296,11 +296,11 @@ export class ExperimentsService {
           const s = judgeOf(r);
           return s == null ? null : (s - 1) / 4; // rescale 1-5 to 0-1 so it sits on the same axis
         }),
-        // Per-lead pass-rate change: shows where the difference comes from.
-        byLead: suite.leads.map((l) => {
-          const lp = pairs.filter(([a]) => a.lead_id === l.id);
+        // Per-test-case pass-rate change: shows where the difference comes from.
+        byTestCase: dataset.testCases.map((l) => {
+          const lp = pairs.filter(([a]) => a.test_case_id === l.id);
           return {
-            leadId: l.id,
+            testCaseId: l.id,
             a: lp.length ? lp.filter(([a]) => a.passed === 1).length / lp.length : null,
             b: lp.length ? lp.filter(([, b]) => b.passed === 1).length / lp.length : null,
           };
@@ -310,10 +310,10 @@ export class ExperimentsService {
 
     return {
       experiment: { ...fromRow(e), judgeAvailable: this.judge.available },
-      suite: { id: suite.id, name: suite.name, description: suite.description },
-      leads: suite.leads.map(({ id, title, difficulty }) => ({ id, title, difficulty })),
-      configs: configIds.map((cid) => configs.get(cid)!),
-      perConfig,
+      dataset: { id: dataset.id, name: dataset.name, description: dataset.description },
+      testCases: dataset.testCases.map(({ id, title, difficulty }) => ({ id, title, difficulty })),
+      variants: variantIds.map((cid) => variants.get(cid)!),
+      perVariant,
       comparisons,
       runs: runs.map(toSummary),
       progress: { total: runs.length, finished: runs.filter((r) => r.status === 'done' || r.status === 'error').length },
@@ -327,8 +327,8 @@ function fromRow(e: ExperimentRow) {
   return {
     id: e.id,
     name: e.name,
-    suiteId: e.suite_id,
-    configIds: JSON.parse(e.config_ids) as string[],
+    datasetId: e.dataset_id,
+    variantIds: JSON.parse(e.variant_ids) as string[],
     repeats: e.repeats,
     judge: e.judge === 1,
     status: e.status,
@@ -340,8 +340,8 @@ function fromRow(e: ExperimentRow) {
 function toSummary(r: RunRow): RunSummary {
   return {
     id: r.id,
-    configId: r.config_id,
-    leadId: r.lead_id,
+    variantId: r.variant_id,
+    testCaseId: r.test_case_id,
     repeat: r.repeat,
     status: r.status,
     passed: r.passed == null ? null : r.passed === 1,

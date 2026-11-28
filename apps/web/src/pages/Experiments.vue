@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Agent Evals Platform</div>
         <h1>Did the change make the agent better?</h1>
-        <p class="muted lede">Pick configurations, run the same tasks under each one several times, and get a verdict with a confidence range.</p>
+        <p class="muted lede">Pick variants, run the same test cases under each one several times, and get a verdict with a confidence range.</p>
       </div>
       <svg class="flow" viewBox="0 0 652 86" aria-hidden="true">
         <g v-for="(s, i) in flow" :key="s" :transform="`translate(${i * 132}, 0)`">
@@ -17,18 +17,18 @@
       </svg>
     </section>
 
-    <section class="card card-pad new" v-if="suite">
+    <section class="card card-pad new" v-if="dataset">
       <div class="section-head">
         <h2>New experiment</h2>
-        <span class="muted">{{ suite.name }} · {{ suite.leads.length }} tasks</span>
+        <span class="muted">{{ dataset.name }} · {{ dataset.testCases.length }} test cases</span>
       </div>
       <!-- Line-up: what will run, in order. First entry is the baseline. -->
       <div class="lineup">
         <div class="lineup-head">
           <span class="eyebrow">Comparing</span>
-          <span class="muted small">{{ order.length ? `${order.length} config${order.length === 1 ? '' : 's'} · first is the baseline (A)` : 'Nothing selected yet' }}</span>
+          <span class="muted small">{{ order.length ? `${order.length} variant${order.length === 1 ? '' : 's'} · first is the baseline (A)` : 'Nothing selected yet' }}</span>
         </div>
-        <ul v-if="entries.length" class="lineup-chips" aria-label="Selected configs">
+        <ul v-if="entries.length" class="lineup-chips" aria-label="Selected variants">
           <li v-for="(e, i) in entries" :key="e.id" class="lchip" :class="{ base: i === 0 }">
             <span class="slot">{{ slotLabel(i) }}</span>
             <span class="lname" :title="e.label">{{ e.label }}</span>
@@ -52,37 +52,37 @@
         <button type="button" class="disc-btn" :aria-expanded="presetsOpen" aria-controls="preset-panel" @click="presetsOpen = !presetsOpen">
           <svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <span class="disc-title">Presets</span>
-          <span class="muted small">{{ selectedPresetCount }} of {{ suite.configs.length }} selected</span>
+          <span class="muted small">{{ selectedPresetCount }} of {{ dataset.variants.length }} selected</span>
           <span class="disc-action">{{ presetsOpen ? 'Hide presets' : 'Browse presets' }}</span>
         </button>
         <div v-show="presetsOpen" id="preset-panel" class="pick">
           <button
-            v-for="c in suite.configs" :key="c.id" class="cfg" :class="{ sel: order.includes(c.id) }"
+            v-for="c in dataset.variants" :key="c.id" class="variant" :class="{ sel: order.includes(c.id) }"
             :aria-pressed="order.includes(c.id)" :disabled="busy" @click="toggle(c.id)" type="button"
           >
             <span class="badge" v-if="order.includes(c.id)">{{ order.indexOf(c.id) === 0 ? 'A · baseline' : `B${order.length > 2 ? order.indexOf(c.id) : ''}` }}</span>
-            <div class="cfg-name">{{ c.name }}</div>
-            <div class="muted cfg-desc">{{ c.description }}</div>
-            <ConfigChips :config="c" compact />
+            <div class="variant-name">{{ c.name }}</div>
+            <div class="muted variant-desc">{{ c.description }}</div>
+            <VariantChips :variant="c" compact />
           </button>
         </div>
       </div>
 
       <details class="task-picker">
-        <summary>Tasks <span class="muted">· {{ selectedLeadIds.length }} of {{ suite.leads.length }} selected</span></summary>
+        <summary>Test cases <span class="muted">· {{ selectedTestCaseIds.length }} of {{ dataset.testCases.length }} selected</span></summary>
         <div class="task-actions">
-          <button type="button" class="btn" :disabled="busy" @click="selectedLeadIds = suite.leads.map((lead) => lead.id)">Select all</button>
-          <button type="button" class="btn" :disabled="busy" @click="selectedLeadIds = []">Clear</button>
-          <button v-if="suite.id === 'lead-assistant'" type="button" class="btn" :disabled="busy" @click="selectInterviewTasks">3 interview scenarios</button>
+          <button type="button" class="btn" :disabled="busy" @click="selectedTestCaseIds = dataset.testCases.map((testCase) => testCase.id)">Select all</button>
+          <button type="button" class="btn" :disabled="busy" @click="selectedTestCaseIds = []">Clear</button>
+          <button v-if="dataset.id === 'lead-assistant'" type="button" class="btn" :disabled="busy" @click="selectInterviewTestCases">3 interview scenarios</button>
           <span class="muted small">Use one repeat for a short walkthrough.</span>
         </div>
         <div class="task-options">
-          <label v-for="lead in suite.leads" :key="lead.id">
-            <input v-model="selectedLeadIds" type="checkbox" :value="lead.id" :disabled="busy" />
-            <span>{{ lead.title }}</span><span class="muted small">{{ lead.difficulty }}</span>
+          <label v-for="testCase in dataset.testCases" :key="testCase.id">
+            <input v-model="selectedTestCaseIds" type="checkbox" :value="testCase.id" :disabled="busy" />
+            <span>{{ testCase.title }}</span><span class="muted small">{{ testCase.difficulty }}</span>
           </label>
         </div>
-        <p v-if="!selectedLeadIds.length" class="err">Select at least one task.</p>
+        <p v-if="!selectedTestCaseIds.length" class="err">Select at least one test case.</p>
       </details>
 
       <!-- Custom variants -->
@@ -97,7 +97,7 @@
             <span v-if="catalog.state === 'loading'" class="muted small"><span class="dot pulse" style="background: var(--accent)" /> Loading model catalog…</span>
             <span v-else-if="catalog.state === 'ready' && catalog.source === 'openai'" class="muted small">{{ catalog.models.length }} models from the OpenAI catalog</span>
             <span v-else class="small cat-warn">
-              {{ catalog.state === 'error' ? `Model catalog failed to load (${catalog.error}). Showing suite models.` : (catalog.notice ?? 'OpenAI catalog unavailable. Showing suite models.') }}
+              {{ catalog.state === 'error' ? `Model catalog failed to load (${catalog.error}). Showing dataset models.` : (catalog.notice ?? 'OpenAI catalog unavailable. Showing dataset models.') }}
               <button type="button" class="link" @click="loadModels">Retry</button>
             </span>
           </div>
@@ -133,7 +133,7 @@
               <label class="flabel" :for="`skill-${variant.id}`">Skill</label>
               <select :id="`skill-${variant.id}`" v-model="variant.skill" class="select" @change="variant.skillMode = 'discover'">
                 <option :value="null">None</option>
-                <option v-for="skill in suite.skills" :key="skill" :value="skill">{{ skill.split('/').at(-1) }}</option>
+                <option v-for="skill in dataset.skills" :key="skill" :value="skill">{{ skill.split('/').at(-1) }}</option>
               </select>
             </div>
 
@@ -155,9 +155,9 @@
             <label class="switch-row">
               <span class="switch-text">
                 <span class="flabel">Memory</span>
-                <span class="hint">{{ suite.memorySeed ? 'Start the agent with the suite memory seed.' : 'This suite has no memory seed.' }}</span>
+                <span class="hint">{{ dataset.memorySeed ? 'Start the agent with the dataset memory seed.' : 'This dataset has no memory seed.' }}</span>
               </span>
-              <input v-model="variant.memory" type="checkbox" role="switch" class="switch" :disabled="!suite.memorySeed" />
+              <input v-model="variant.memory" type="checkbox" role="switch" class="switch" :disabled="!dataset.memorySeed" />
             </label>
           </section>
 
@@ -170,7 +170,7 @@
 
       <div class="controls">
         <label class="ctl">
-          <span class="eyebrow">Repeats per task</span>
+          <span class="eyebrow">Repeats per test case</span>
           <div class="stepper">
             <button type="button" class="btn" aria-label="Decrease repeats" :disabled="busy || repeats <= 1" @click="repeats = Math.max(1, repeats - 1)">−</button>
             <span class="num">{{ repeats }}</span>
@@ -214,7 +214,7 @@
           <div class="rates" v-if="e.rates?.length">
             <div v-for="(r, i) in e.rates" :key="r.name" class="rate-row">
               <span class="rname">{{ r.name }}</span>
-              <RateBar :value="r.passRate" :ci="r.ci" :color="CONFIG_COLORS[i % CONFIG_COLORS.length]" :height="8" />
+              <RateBar :value="r.passRate" :ci="r.ci" :color="VARIANT_COLORS[i % VARIANT_COLORS.length]" :height="8" />
               <span class="num rv">{{ pct(r.passRate) }}</span>
               <span class="vmark" :title="r.verdict ? VERDICT_META[r.verdict].label + ' than baseline' : 'baseline'" :style="{ color: r.verdict ? VERDICT_META[r.verdict].color : 'var(--faint)' }">
                 {{ r.verdict === 'better' ? '▲' : r.verdict === 'worse' ? '▼' : r.verdict ? '≈' : 'A' }}
@@ -236,20 +236,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, CONFIG_COLORS, ExperimentListItem, ExperimentVariant, pct, Suite, usd, VERDICT_META } from '../api';
-import ConfigChips from '../components/ConfigChips.vue';
+import { api, VARIANT_COLORS, ExperimentListItem, AgentVariantInput, pct, Dataset, usd, VERDICT_META } from '../api';
+import VariantChips from '../components/VariantChips.vue';
 import RateBar from '../components/RateBar.vue';
 import ModelPicker from '../components/ModelPicker.vue';
 
 const router = useRouter();
-const suite = ref<(Suite & { skills: string[] }) | null>(null);
+const dataset = ref<(Dataset & { skills: string[] }) | null>(null);
 const list = ref<ExperimentListItem[]>([]);
 const order = ref<string[]>(['baseline', 'with-skill']);
-const variants = ref<ExperimentVariant[]>([]);
-const selectedLeadIds = ref<string[]>([]);
-function selectInterviewTasks() {
+const variants = ref<AgentVariantInput[]>([]);
+const selectedTestCaseIds = ref<string[]>([]);
+function selectInterviewTestCases() {
   const ids = ['01-clear-hot', '03-unsubscribe', '07-existing-customer'];
-  selectedLeadIds.value = (suite.value?.leads ?? []).filter((lead) => ids.includes(lead.id)).map((lead) => lead.id);
+  selectedTestCaseIds.value = (dataset.value?.testCases ?? []).filter((testCase) => ids.includes(testCase.id)).map((testCase) => testCase.id);
 }
 const presetsOpen = ref(false);
 const MAX_VARIANTS = 12;
@@ -260,12 +260,12 @@ const MODE_HELP: Record<'discover' | 'preload', string> = {
 };
 let nextVariant = 1;
 
-// Model catalog loads in the background. Suite models are always available as a fallback.
-const suiteModels = computed(() => [...new Set((suite.value?.configs ?? []).map((c) => c.model))]);
-const catalog = ref<{ state: 'loading' | 'ready' | 'error'; models: string[]; source: 'openai' | 'suite' | null; notice: string | null; error: string | null }>(
+// Model catalog loads in the background. Dataset models are always available as a fallback.
+const datasetModels = computed(() => [...new Set((dataset.value?.variants ?? []).map((c) => c.model))]);
+const catalog = ref<{ state: 'loading' | 'ready' | 'error'; models: string[]; source: 'openai' | 'dataset' | null; notice: string | null; error: string | null }>(
   { state: 'loading', models: [], source: null, notice: null, error: null },
 );
-const modelOptions = computed(() => [...new Set([...suiteModels.value, ...catalog.value.models])]);
+const modelOptions = computed(() => [...new Set([...datasetModels.value, ...catalog.value.models])]);
 let catalogReq = 0;
 async function loadModels() {
   const req = ++catalogReq;
@@ -281,7 +281,7 @@ async function loadModels() {
 }
 
 function addVariant() {
-  const model = suiteModels.value[0];
+  const model = datasetModels.value[0];
   if (!model || variants.value.length >= MAX_VARIANTS) return;
   const id = `custom-${nextVariant++}`;
   variants.value.push({ id, model, memory: false, skill: null, skillMode: 'discover' });
@@ -293,7 +293,7 @@ function removeVariant(id: string) {
   order.value = order.value.filter((selected) => selected !== id);
 }
 
-function modelError(v: ExperimentVariant): string | null {
+function modelError(v: AgentVariantInput): string | null {
   const m = v.model.trim();
   if (!m) return 'Enter a model ID.';
   if (!MODEL_RE.test(m)) return 'Use letters, digits and . _ : / - only. Start with a letter or digit. Max 200 characters.';
@@ -311,13 +311,13 @@ const entries = computed<Entry[]>(() => order.value.flatMap((id): Entry[] => {
     const skill = v.skill ? `${skillName(v.skill)} (${v.skillMode === 'preload' ? 'preloaded' : 'install only'})` : 'no skill';
     return [{ id, kind: 'variant', label: `Variant ${vi + 1}`, model: v.model.trim(), detail: `${skill} · memory ${v.memory ? 'on' : 'off'}` }];
   }
-  const c = suite.value?.configs.find((x) => x.id === id);
+  const c = dataset.value?.variants.find((x) => x.id === id);
   if (!c) return [];
   const skill = c.skills.length ? `${c.skills.map(skillName).join(', ')}${c.skillMode === 'preload' ? ' (preloaded)' : ''}` : 'no skill';
   return [{ id, kind: 'preset', label: c.name, model: c.model, detail: `${skill} · memory ${c.memory ? 'on' : 'off'}` }];
 }));
 const slotLabel = (i: number) => (i === 0 ? 'A' : order.value.length > 2 ? `B${i}` : 'B');
-const selectedPresetCount = computed(() => (suite.value?.configs ?? []).filter((c) => order.value.includes(c.id)).length);
+const selectedPresetCount = computed(() => (dataset.value?.variants ?? []).filter((c) => order.value.includes(c.id)).length);
 function removeEntry(e: Entry) {
   if (e.kind === 'variant') removeVariant(e.id);
   else toggle(e.id);
@@ -336,16 +336,16 @@ const COST_PER_RUN: Record<string, number> = { 'gpt-4.1-mini': 0.003, 'gpt-4.1':
 const hasMeasuredCost = (model: string) => Object.hasOwn(COST_PER_RUN, model);
 const MODEL_BADGES: Record<string, string> = Object.fromEntries(Object.keys(COST_PER_RUN).map((m) => [m, 'cost measured']));
 
-const totalRuns = computed(() => selectedLeadIds.value.length * order.value.length * repeats.value);
-const modelFor = (id: string) => variants.value.find((v) => v.id === id)?.model.trim() ?? suite.value?.configs.find((c) => c.id === id)?.model ?? '';
+const totalRuns = computed(() => selectedTestCaseIds.value.length * order.value.length * repeats.value);
+const modelFor = (id: string) => variants.value.find((v) => v.id === id)?.model.trim() ?? dataset.value?.variants.find((c) => c.id === id)?.model ?? '';
 const unpricedModels = computed(() => [...new Set(order.value.map(modelFor).filter((m) => m && !hasMeasuredCost(m)))]);
 const estCost = computed<number | null>(() => {
-  if (!suite.value) return 0;
+  if (!dataset.value) return 0;
   if (unpricedModels.value.length || order.value.some((id) => !modelFor(id))) return null;
   const perRep = order.value.reduce((s, id) => s + COST_PER_RUN[modelFor(id)], 0);
-  return perRep * selectedLeadIds.value.length * repeats.value + (judge.value ? totalRuns.value * 0.0008 : 0);
+  return perRep * selectedTestCaseIds.value.length * repeats.value + (judge.value ? totalRuns.value * 0.0008 : 0);
 });
-const canRun = computed(() => order.value.length >= 1 && selectedLeadIds.value.length > 0 && !busy.value && invalidCount.value === 0);
+const canRun = computed(() => order.value.length >= 1 && selectedTestCaseIds.value.length > 0 && !busy.value && invalidCount.value === 0);
 const estMinutes = computed(() => Math.max(1, Math.ceil((totalRuns.value * 11) / 4 / 60)));
 
 function toggle(id: string) {
@@ -358,9 +358,9 @@ async function refresh() {
 let timer: ReturnType<typeof setInterval>;
 onMounted(async () => {
   void loadModels();
-  const suites = await api.suites();
-  suite.value = suites[0] ?? null;
-  selectedLeadIds.value = suite.value?.leads.map((lead) => lead.id) ?? [];
+  const datasets = await api.datasets();
+  dataset.value = datasets[0] ?? null;
+  selectedTestCaseIds.value = dataset.value?.testCases.map((testCase) => testCase.id) ?? [];
   await refresh();
   timer = setInterval(() => list.value.some((e) => e.status === 'running') && refresh(), 3000);
 });
@@ -371,7 +371,7 @@ async function start() {
   busy.value = true;
   error.value = null;
   try {
-    const e = await api.create({ suiteId: suite.value!.id, configIds: order.value, leadIds: selectedLeadIds.value,
+    const e = await api.create({ datasetId: dataset.value!.id, variantIds: order.value, testCaseIds: selectedTestCaseIds.value,
       variants: variants.value.map(({ skillMode, ...v }) => {
         const out = { ...v, model: v.model.trim() };
         return v.skill ? { ...out, skillMode } : out;
@@ -504,15 +504,15 @@ button:focus-visible, .select:focus-visible { outline: 2px solid var(--accent); 
 .est-note { max-width: 360px; }
 
 .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
-.cfg {
+.variant {
   position: relative; text-align: left; background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px; padding: 14px;
   display: grid; gap: 8px; color: var(--text); transition: all 0.15s;
 }
-.cfg:hover:not(:disabled) { border-color: var(--accent); }
-.cfg:disabled { opacity: 0.6; cursor: not-allowed; }
-.cfg.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
-.cfg-name { font-weight: 600; font-size: 15px; }
-.cfg-desc { font-size: 12.5px; min-height: 36px; }
+.variant:hover:not(:disabled) { border-color: var(--accent); }
+.variant:disabled { opacity: 0.6; cursor: not-allowed; }
+.variant.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+.variant-name { font-weight: 600; font-size: 15px; }
+.variant-desc { font-size: 12.5px; min-height: 36px; }
 .badge { position: absolute; top: -9px; right: 10px; background: var(--accent); color: white; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
 
 .controls { display: flex; gap: 28px; align-items: flex-end; margin-top: 18px; flex-wrap: wrap; }

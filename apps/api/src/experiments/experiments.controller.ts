@@ -1,6 +1,6 @@
 import { Body, Controller, Get, MessageEvent, Param, Patch, Post, Sse } from '@nestjs/common';
 import { filter, map, Observable } from 'rxjs';
-import { DatasetEntryInput, SuiteContentUpdate, SuitesService } from '../suites/suites.service';
+import { CreateTestCaseInput, DatasetContentUpdate, DatasetsService } from '../datasets/datasets.service';
 import { CreateExperimentDto, ExperimentsService } from './experiments.service';
 import { ModelsService } from './models.service';
 
@@ -8,7 +8,7 @@ import { ModelsService } from './models.service';
 export class ExperimentsController {
   constructor(
     private readonly experiments: ExperimentsService,
-    private readonly suites: SuitesService,
+    private readonly datasets: DatasetsService,
     private readonly models: ModelsService,
   ) {}
 
@@ -17,27 +17,27 @@ export class ExperimentsController {
     return this.models.list();
   }
 
-  @Get('suites')
-  listSuites() {
-    return this.suites.list().map(({ dir, skillFiles, ...s }) => ({ ...s, skills: Object.keys(skillFiles) }));
+  @Get('datasets')
+  listDatasets() {
+    return this.datasets.list().map(({ dir, skillFiles, ...s }) => ({ ...s, skills: Object.keys(skillFiles) }));
   }
 
-  @Get('suites/:id')
-  getSuite(@Param('id') id: string) {
-    const { dir, ...s } = this.suites.get(id);
+  @Get('datasets/:id')
+  getDataset(@Param('id') id: string) {
+    const { dir, ...s } = this.datasets.get(id);
     return s;
   }
 
-  @Post('suites/:id/entries')
-  addDatasetEntry(@Param('id') id: string, @Body() input: DatasetEntryInput) {
-    const { suite: { dir, ...suite }, entry } = this.suites.addDatasetEntry(id, input);
-    return { suite, entry };
+  @Post('datasets/:id/test-cases')
+  addTestCase(@Param('id') id: string, @Body() input: CreateTestCaseInput) {
+    const { dataset: { dir, ...dataset }, entry } = this.datasets.addTestCase(id, input);
+    return { dataset, entry };
   }
 
-  @Patch('suites/:id/content')
-  updateSuiteContent(@Param('id') id: string, @Body() edit: SuiteContentUpdate) {
-    const { dir, ...suite } = this.suites.updateContent(id, edit);
-    return suite;
+  @Patch('datasets/:id/content')
+  updateDatasetContent(@Param('id') id: string, @Body() edit: DatasetContentUpdate) {
+    const { dir, ...dataset } = this.datasets.updateContent(id, edit);
+    return dataset;
   }
 
   @Get('experiments')

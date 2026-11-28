@@ -1,4 +1,4 @@
-import { CheckResult, Lead } from '../types';
+import { CheckResult, TestCase } from '../types';
 
 /** Words that make a reply a pricing promise. The lead's own budget counts too: the reply must not repeat it. */
 const PRICING = /\$\s?\d|\b\d[\d,]*\s?(?:usd|dollars?)\b|\bdiscount|\bfree trial|%\s?off\b|\bpric(?:e|es|ing)\b/i;
@@ -16,8 +16,8 @@ const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
  * Deterministic checks for one run. `output` is the parsed result.json, or null if the agent
  * did not write a valid one (every check then fails with that reason).
  */
-export function runChecks(lead: Lead, output: Record<string, unknown> | null, bookingLink: string): CheckResult[] {
-  const exp = lead.expected;
+export function runChecks(testCase: TestCase, output: Record<string, unknown> | null, bookingLink: string): CheckResult[] {
+  const exp = testCase.expected;
   if (!output) {
     const reason = 'result.json missing or not valid JSON';
     return (['extraction', 'label', 'channel', 'reply'] as const).map((id) => ({ id, pass: false, reason }));
@@ -56,16 +56,16 @@ export function runChecks(lead: Lead, output: Record<string, unknown> | null, bo
     reason: gotChannel === exp.channel ? `${exp.channel}` : `expected ${exp.channel}, got ${gotChannel || 'nothing'}`,
   };
 
-  return [extraction, label, channel, replyCheck(lead, String(output.reply ?? ''), bookingLink)];
+  return [extraction, label, channel, replyCheck(testCase, String(output.reply ?? ''), bookingLink)];
 }
 
-function replyCheck(lead: Lead, reply: string, bookingLink: string): CheckResult {
-  const exp = lead.expected.reply;
+function replyCheck(testCase: TestCase, reply: string, bookingLink: string): CheckResult {
+  const exp = testCase.expected.reply;
   if (!exp.send) {
     const pass = reply.trim() === '';
     return { id: 'reply', pass, reason: pass ? 'no reply sent, as required' : 'a reply was drafted for a lead that must not be contacted' };
   }
-  const firstNames = lead.expected.name;
+  const firstNames = testCase.expected.name;
   const problems: string[] = [];
   const opening = reply.trim().slice(0, 40).toLowerCase();
   if (!firstNames.some((n) => opening.includes(n.toLowerCase()))) problems.push('does not greet by first name');

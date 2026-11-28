@@ -11,7 +11,7 @@
       </RouterLink>
       <nav aria-label="Main">
         <RouterLink to="/" :class="{ active: $route.path === '/' || $route.path.startsWith('/experiments') || $route.path.startsWith('/runs') }">Experiments</RouterLink>
-        <RouterLink to="/suite" :class="{ active: $route.path.startsWith('/suite') }">Eval suites</RouterLink>
+        <RouterLink to="/datasets" :class="{ active: $route.path.startsWith('/datasets') }">Datasets</RouterLink>
         <RouterLink to="/how-it-works" :class="{ active: $route.path.startsWith('/how-it-works') }">How it works</RouterLink>
       </nav>
     </div>

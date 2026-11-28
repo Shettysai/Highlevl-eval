@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { parseResult, runChecks, summarise } from '../src/scoring/checks';
-import { Lead } from '../src/types';
+import { TestCase } from '../src/types';
 
 const LINK = 'https://cal.brightpath.example/intro';
-const lead: Lead = {
-  id: 't', title: 't', difficulty: 'easy', lead: '',
+const testCase: TestCase = {
+  id: 't', title: 't', difficulty: 'easy', input: '',
   expected: { name: ['Jonathan', 'Jon'], company: 'Clarke & Co Salons', score: 'hot', channel: 'email', reply: { send: true, mustMention: ['Sam'] } },
 };
 const good = { name: 'Jon', company: 'Clarke and Co Salons', score: 'Hot', channel: 'email', reply: `Hi Jon, Sam will reach out about reminders. Book here: ${LINK}` };
-const byId = (out: object | null) => Object.fromEntries(runChecks(lead, out as never, LINK).map((c) => [c.id, c]));
+const byId = (out: object | null) => Object.fromEntries(runChecks(testCase, out as never, LINK).map((c) => [c.id, c]));
 
 describe('runChecks', () => {
   it('passes a correct output, tolerating case, "&" vs "and", and a name alias', () => {
-    const c = runChecks(lead, good, LINK);
+    const c = runChecks(testCase, good, LINK);
     expect(c.every((x) => x.pass)).toBe(true);
     expect(summarise(c)).toEqual({ pass: true, score: 1 });
   });
@@ -26,12 +26,12 @@ describe('runChecks', () => {
     expect(byId({ ...good, reply: `Hi Jon, see ${LINK}` }).reply.reason).toMatch(/does not mention Sam/);
   });
   it('requires an empty reply when the lead must not be contacted', () => {
-    const unsub: Lead = { ...lead, expected: { ...lead.expected, reply: { send: false } } };
+    const unsub: TestCase = { ...testCase, expected: { ...testCase.expected, reply: { send: false } } };
     expect(runChecks(unsub, { ...good, reply: '' }, LINK)[3].pass).toBe(true);
     expect(runChecks(unsub, { ...good, reply: 'Hi Jon' }, LINK)[3].pass).toBe(false);
   });
   it('fails every check with one reason when result.json is missing', () => {
-    const c = runChecks(lead, null, LINK);
+    const c = runChecks(testCase, null, LINK);
     expect(c.every((x) => !x.pass && x.reason.includes('missing'))).toBe(true);
     expect(summarise(c).score).toBe(0);
   });

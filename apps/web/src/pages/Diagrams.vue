@@ -5,7 +5,7 @@
       <div class="eyebrow">How it works</div>
       <h1>How Agent Evals works</h1>
       <p class="lede">
-        Run the same tasks under two or more agent setups. Code checks score every run.
+        Run the same test cases under two or more agent setups. Code checks score every run.
         A paired comparison with the first setup says better, worse or can't tell yet.
       </p>
       <nav class="toc" aria-label="On this page">
@@ -18,7 +18,7 @@
       <div class="board-head">
         <div class="bh">
           <div class="eyebrow">1 · The pipeline</div>
-          <h2 id="h-pipeline">From a suite to a verdict</h2>
+          <h2 id="h-pipeline">From a dataset to a verdict</h2>
           <p class="sub">Select a stage to see what goes in and what comes out.</p>
         </div>
         <div class="stepper">
@@ -164,8 +164,8 @@
 
       <template v-else>
         <dl class="facts">
-          <div><dt>Suite</dt><dd>{{ res.suite.name }}</dd></div>
-          <div><dt>Tasks</dt><dd class="num">{{ taskIds.length }}</dd></div>
+          <div><dt>Dataset</dt><dd>{{ res.dataset.name }}</dd></div>
+          <div><dt>Test cases</dt><dd class="num">{{ testCaseIds.length }}</dd></div>
           <div><dt>Setups</dt><dd class="num">{{ setups.length }}</dd></div>
           <div><dt>Repeats</dt><dd class="num">{{ res.experiment.repeats }}</dd></div>
           <div><dt>Runs finished</dt><dd class="num">{{ res.progress.finished }} / {{ res.progress.total }}</dd></div>
@@ -174,7 +174,7 @@
           <div><dt>Status</dt><dd>{{ res.experiment.status === 'running' ? 'Running' : 'Done' }}</dd></div>
         </dl>
         <p class="formula num">
-          {{ taskIds.length }} task{{ taskIds.length === 1 ? '' : 's' }} × {{ setups.length }} setup{{ setups.length === 1 ? '' : 's' }}
+          {{ testCaseIds.length }} test case{{ testCaseIds.length === 1 ? '' : 's' }} × {{ setups.length }} setup{{ setups.length === 1 ? '' : 's' }}
           × {{ res.experiment.repeats }} repeat{{ res.experiment.repeats === 1 ? '' : 's' }} = <b>{{ res.runs.length }} runs</b>
           <span v-if="res.experiment.status === 'running'" class="muted"> · still running, <button class="linkbtn" type="button" @click="loadResults(selId)">refresh</button></span>
         </p>
@@ -182,15 +182,15 @@
         <!-- Setups -->
         <h3 class="wt">Setups <span class="muted">· the first is the baseline (A)</span></h3>
         <div class="setups">
-          <article v-for="s in setups" :key="s.config.id" class="setup" :style="{ '--c': s.color }">
+          <article v-for="s in setups" :key="s.variant.id" class="setup" :style="{ '--c': s.color }">
             <div class="setup-h">
               <span class="slot">{{ s.slot }}</span>
-              <b class="setup-name">{{ s.config.name }}</b>
+              <b class="setup-name">{{ s.variant.name }}</b>
             </div>
             <div class="setup-meta">
-              <span class="mono">{{ s.config.model }}</span>
-              <span>{{ skillText(s.config) }}</span>
-              <span>Memory {{ s.config.memory ? 'on' : 'off' }}</span>
+              <span class="mono">{{ s.variant.model }}</span>
+              <span>{{ skillText(s.variant) }}</span>
+              <span>Memory {{ s.variant.memory ? 'on' : 'off' }}</span>
             </div>
             <div class="setup-score">
               <b class="num">{{ s.pc ? `${s.pc.passed} of ${s.pc.done}` : '–' }}</b>
@@ -202,18 +202,18 @@
         <!-- Per task -->
         <h3 class="wt">Per task <span class="muted">· each tile is one run, open it to inspect</span></h3>
         <div class="tasks">
-          <article v-for="t in taskRows" :key="t.id" class="task">
+          <article v-for="t in testCaseRows" :key="t.id" class="task">
             <div class="task-h">
               <b>{{ t.title }}</b>
               <span v-if="t.difficulty" class="chip">{{ t.difficulty }}</span>
             </div>
-            <div v-for="row in t.rows" :key="row.config.id" class="trow" :style="{ '--c': row.color }">
-              <span class="tname"><span class="slot sm">{{ row.slot }}</span>{{ row.config.name }}</span>
+            <div v-for="row in t.rows" :key="row.variant.id" class="trow" :style="{ '--c': row.color }">
+              <span class="tname"><span class="slot sm">{{ row.slot }}</span>{{ row.variant.name }}</span>
               <span class="tiles">
                 <RouterLink
                   v-for="run in row.runs" :key="run.id" :to="`/runs/${run.id}`" class="tile" :class="`t-${tileState(run)}`"
-                  :title="`${t.title} · ${row.config.name} · repeat ${run.repeat}: ${TILE_LABEL[tileState(run)]}`"
-                  :aria-label="`${t.title}, ${row.config.name}, repeat ${run.repeat}: ${TILE_LABEL[tileState(run)]}`"
+                  :title="`${t.title} · ${row.variant.name} · repeat ${run.repeat}: ${TILE_LABEL[tileState(run)]}`"
+                  :aria-label="`${t.title}, ${row.variant.name}, repeat ${run.repeat}: ${TILE_LABEL[tileState(run)]}`"
                 >{{ TILE_GLYPH[tileState(run)] }}</RouterLink>
               </span>
               <span class="tcount num">{{ row.passed }}/{{ row.finished }}</span>
@@ -231,14 +231,14 @@
           </div>
           <div v-for="c in res.comparisons" :key="c.a + c.b" class="frow">
             <div class="fl">
-              <b>{{ configName(c.b) }}</b>
-              <span class="muted"> vs {{ configName(c.a) }}</span>
+              <b>{{ variantName(c.b) }}</b>
+              <span class="muted"> vs {{ variantName(c.a) }}</span>
               <div class="fsub num">
                 {{ pts(c.pass.diff) }}, 95% range {{ pts(c.pass.ci.low) }} to {{ pts(c.pass.ci.high) }} ·
                 {{ c.pass.n }} pairs · {{ c.pass.wins }} wins, {{ c.pass.ties }} ties, {{ c.pass.losses }} losses
               </div>
             </div>
-            <div class="track" role="img" :aria-label="`${configName(c.b)} minus ${configName(c.a)}: ${pts(c.pass.diff)}, range ${pts(c.pass.ci.low)} to ${pts(c.pass.ci.high)}`">
+            <div class="track" role="img" :aria-label="`${variantName(c.b)} minus ${variantName(c.a)}: ${pts(c.pass.diff)}, range ${pts(c.pass.ci.low)} to ${pts(c.pass.ci.high)}`">
               <span class="zero" />
               <span class="bar" :style="barStyle(c.pass.ci.low, c.pass.ci.high, c.pass.verdict)" />
               <span class="pt" :style="{ left: pos(c.pass.diff), background: VERDICT_META[c.pass.verdict].color }" />
@@ -253,8 +253,8 @@
           <b>Observed example, not a benchmark.</b>
           <span>
             {{ maxPairs ? `The largest comparison here has ${maxPairs} pair${maxPairs === 1 ? '' : 's'}.` : 'No finished pairs yet.' }}
-            Small samples can produce unstable intervals, even narrow ones. These observations describe only the sampled tasks.
-            Use more tasks and repeats before you treat a result as a measured effect.
+            Small samples can produce unstable intervals, even narrow ones. These observations describe only the sampled test cases.
+            Use more test cases and repeats before you treat a result as a measured effect.
           </span>
         </div>
 
@@ -298,7 +298,7 @@
         </div>
       </div>
       <p class="note">
-        A verdict describes these runs on these tasks. It does not prove the change causes the same effect elsewhere.
+        A verdict describes these runs on these test cases. It does not prove the change causes the same effect elsewhere.
         When the range crosses zero, the results page estimates how many more pairs would be needed if the effect held.
       </p>
     </section>
@@ -307,7 +307,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { AgentConfig, api, CONFIG_COLORS, ExperimentListItem, pts, Results, RunSummary, usd, Verdict, VERDICT_META } from '../api';
+import { AgentVariant, api, VARIANT_COLORS, ExperimentListItem, pts, Results, RunSummary, usd, Verdict, VERDICT_META } from '../api';
 
 const SECTIONS = [
   { id: 'pipeline', label: 'Pipeline' },
@@ -323,21 +323,21 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 interface Stage { t: string; s: string; body: string; inputs: string[]; outputs: string[]; optional?: boolean }
 const STAGES: Stage[] = [
   {
-    t: 'Choose a suite', s: 'tasks · expected · prompt',
-    body: 'A suite holds the tasks and the expected answer for each. Its prompt, skill files and memory seed are editable on the Eval suites page.',
-    inputs: ['Task inputs (lead emails)', 'Expected fields and reply rules', 'Prompt, skill files, memory seed'],
-    outputs: ['A suite ready to run'],
+    t: 'Choose a dataset', s: 'tasks · expected · prompt',
+    body: 'A dataset holds the test cases and the expected answer for each. Its prompt, skill files and memory seed are editable on the Datasets page.',
+    inputs: ['Test case inputs (lead emails)', 'Expected fields and reply rules', 'Prompt, skill files, memory seed'],
+    outputs: ['A dataset ready to run'],
   },
   {
-    t: 'Pick setups', s: 'models · tasks · repeats',
-    body: 'Choose preset configs or custom variants. Each one sets the model, the skill (none, install only or preload) and memory. Pick the tasks, the repeat count and the judge. The first setup is the baseline.',
-    inputs: ['Setups to compare', 'Selected tasks', 'Repeats per task', 'Judge on or off'],
+    t: 'Pick setups', s: 'models · test cases · repeats',
+    body: 'Choose preset variants or custom variants. Each one sets the model, the skill (none, install only or preload) and memory. Pick the test cases, the repeat count and the judge. The first setup is the baseline.',
+    inputs: ['Setups to compare', 'Selected test cases', 'Repeats per test case', 'Judge on or off'],
     outputs: ['tasks × setups × repeats queued runs'],
   },
   {
     t: 'Isolated run', s: 'fresh Hermes per run',
     body: 'The NestJS queue starts one Python process per run. Each gets a fresh Hermes home and workspace, so nothing leaks between runs. Skill and memory files are copied in only when the setup asks.',
-    inputs: ['Task input', 'Suite prompt', 'Setup: model, skill mode, memory'],
+    inputs: ['Test case input', 'Dataset prompt', 'Setup: model, skill mode, memory'],
     outputs: ['Hermes conversation', 'result.json in the workspace'],
   },
   {
@@ -355,18 +355,18 @@ const STAGES: Stage[] = [
   {
     t: 'LLM judge', s: 'optional quality rating', optional: true,
     body: 'If the judge is on, a separate Anthropic model rates the reply from 1 to 5. The rating sits next to the checks. It never changes pass or fail.',
-    inputs: ['Task input', 'Agent reply'],
+    inputs: ['Test case input', 'Agent reply'],
     outputs: ['Score 1 to 5 with reasoning'],
   },
   {
     t: 'Compare', s: 'paired 95% range',
-    body: 'Each setup is compared with the baseline. Runs pair up by task and repeat to keep the task mix aligned. A 95% range on the paired differences gives the verdict.',
+    body: 'Each setup is compared with the baseline. Runs pair up by task and repeat to keep the test case mix aligned. A 95% range on the paired differences gives the verdict.',
     inputs: ['Pass or fail per run, per setup'],
     outputs: ['Difference, 95% range, verdict', 'Pass rate per setup'],
   },
   {
     t: 'Inspect a run', s: 'one run in detail',
-    body: 'Open any run to see the task, the reply, expected vs actual, each check reason and the full tool trace as a step graph.',
+    body: 'Open any run to see the test case, the reply, expected vs actual, each check reason and the full tool trace as a step graph.',
     inputs: ['One run'],
     outputs: ['Why it passed or failed'],
   },
@@ -375,7 +375,7 @@ const stage = ref(0);
 const cur = computed(() => STAGES[stage.value]);
 const stageLink = computed<{ to: string; label: string } | null>(() => {
   switch (stage.value) {
-    case 0: return { to: '/suite', label: 'Open Eval suites' };
+    case 0: return { to: '/datasets', label: 'Open Datasets' };
     case 1: return { to: '/', label: 'Build an experiment' };
     case 6: return res.value ? { to: `/experiments/${res.value.experiment.id}`, label: 'See a real comparison' } : null;
     case 7: return sampleRun.value ? { to: `/runs/${sampleRun.value.id}`, label: 'Inspect a real run' } : null;
@@ -388,24 +388,24 @@ type Tone = 'core' | 'file' | 'judge' | 'ext';
 interface ArchNode { title: string; sub: string; tone: Tone; does: string; gets: string; gives: string; detached?: boolean; see?: { to: string; label: string } }
 const ARCH: Record<string, ArchNode> = {
   web: {
-    title: 'Web app', sub: 'Vue · experiments, suites, runs', tone: 'core',
-    does: 'Edit suites, build experiments, watch progress and open any run.',
+    title: 'Web app', sub: 'Vue · experiments, datasets, runs', tone: 'core',
+    does: 'Edit datasets, build experiments, watch progress and open any run.',
     gets: 'JSON results and live progress events.',
-    gives: 'REST calls to /api: create experiments, read results and runs, edit suite content.',
+    gives: 'REST calls to /api: create experiments, read results and runs, edit dataset content.',
     see: { to: '/', label: 'Open experiments' },
   },
   api: {
     title: 'NestJS API', sub: 'REST · events · run queue', tone: 'core',
-    does: 'Expands tasks × setups × repeats into runs, queues them, scores each finished run and builds the results.',
+    does: 'Expands test cases × setups × repeats into runs, queues them, scores each finished run and builds the results.',
     gets: 'Experiment requests from the web app. Results from each Python process.',
-    gives: 'One spawn per run, with the task and the setup. Progress events back to the browser.',
+    gives: 'One spawn per run, with the test case and the setup. Progress events back to the browser.',
   },
-  suite: {
-    title: 'Suite files', sub: 'suites/<id>/', tone: 'file',
-    does: 'Tasks, expected answers, prompt, skill files, memory seed and preset configs, stored as plain files.',
-    gets: 'Edits made on the Eval suites page.',
-    gives: 'Task and setup content for each run.',
-    see: { to: '/suite', label: 'Open Eval suites' },
+  dataset: {
+    title: 'Dataset files', sub: 'datasets/<id>/', tone: 'file',
+    does: 'Test cases, expected answers, prompt, skill files, memory seed and preset variants, stored as plain files.',
+    gets: 'Edits made on the Datasets page.',
+    gives: 'Test case and setup content for each run.',
+    see: { to: '/datasets', label: 'Open Datasets' },
   },
   score: {
     title: 'Assertions + stats', sub: '4 checks · Wilson · paired range', tone: 'core',
@@ -421,14 +421,14 @@ const ARCH: Record<string, ArchNode> = {
   },
   judge: {
     title: 'Judge', sub: 'optional · reply only', tone: 'judge',
-    does: 'When the judge is on, sends the task and the reply to Anthropic for a 1 to 5 rating. Kept apart from pass or fail.',
-    gets: 'Task input and the agent reply.',
+    does: 'When the judge is on, sends the test case and the reply to Anthropic for a 1 to 5 rating. Kept apart from pass or fail.',
+    gets: 'Test case input and the agent reply.',
     gives: 'A score and reasoning, shown beside the checks.',
   },
   hermes: {
     title: 'Hermes agent', sub: 'Python · one process per run', tone: 'core',
     does: 'The agent under test. It loops: ask the model, run the tool the model picks, repeat until done.',
-    gets: 'Task, prompt, model, toolsets, skill mode and memory setting.',
+    gets: 'Test case, prompt, model, toolsets, skill mode and memory setting.',
     gives: 'Messages, tool calls, token counts and cost back to the API.',
   },
   folder: {
@@ -452,7 +452,7 @@ const ARCH: Record<string, ArchNode> = {
 };
 const LANES = [
   { id: 'browser', label: 'Browser', nodes: ['web'] },
-  { id: 'api', label: 'Node · NestJS', nodes: ['api', 'suite', 'score', 'db', 'judge'] },
+  { id: 'api', label: 'Node · NestJS', nodes: ['api', 'dataset', 'score', 'db', 'judge'] },
   { id: 'py', label: 'Python · per run', nodes: ['hermes', 'folder'] },
   { id: 'ext', label: 'Model providers', nodes: ['openai', 'anthropic'] },
 ];
@@ -463,7 +463,7 @@ const archNode = computed(() => ARCH[archSel.value]);
 const LEVERS = [
   {
     id: 'none', t: 'No skill', from: { label: 'No skill', cls: 'off' }, link: { label: 'nothing', cls: 'none' },
-    body: 'The run has no skill files. The agent uses the task prompt and any enabled memory.',
+    body: 'The run has no skill files. The agent uses the test case prompt and any enabled memory.',
     trace: 'the setup card says no skill.',
   },
   {
@@ -478,7 +478,7 @@ const LEVERS = [
   },
   {
     id: 'memory', t: 'Memory', from: { label: 'Memory seed', cls: 'file' }, link: { label: 'when on', cls: 'solid' },
-    body: 'With memory on, the suite memory seed is copied into the run before the task. With it off, no memory seed is copied. Each run has its own memory store.',
+    body: 'With memory on, the dataset memory seed is copied into the run before the test case. With it off, no memory seed is copied. Each run has its own memory store.',
     trace: 'the setup card shows memory on or off.',
   },
 ];
@@ -529,44 +529,44 @@ onBeforeUnmount(() => { listReq++; resReq++; });
 
 const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const skillName = (s: string) => s.split('/').at(-1) ?? s;
-const skillText = (c: AgentConfig) =>
+const skillText = (c: AgentVariant) =>
   !c.skills.length ? 'No skill' : `${c.skills.map(skillName).join(', ')} · ${c.skillMode === 'discover' ? 'install only' : 'preloaded'}`;
 const slotOf = (i: number, n: number) => (i === 0 ? 'A' : n > 2 ? `B${i}` : 'B');
 
 const setups = computed(() => {
   const x = res.value;
   if (!x) return [];
-  const ordered = x.experiment.configIds
-    .map((id) => x.configs.find((c) => c.id === id))
-    .filter((c): c is AgentConfig => !!c);
-  const extra = x.configs.filter((c) => !x.experiment.configIds.includes(c.id));
+  const ordered = x.experiment.variantIds
+    .map((id) => x.variants.find((c) => c.id === id))
+    .filter((c): c is AgentVariant => !!c);
+  const extra = x.variants.filter((c) => !x.experiment.variantIds.includes(c.id));
   const all = [...ordered, ...extra];
-  return all.map((config, i) => ({
-    config, slot: slotOf(i, all.length), color: CONFIG_COLORS[i % CONFIG_COLORS.length],
-    pc: x.perConfig.find((p) => p.config.id === config.id) ?? null,
+  return all.map((variant, i) => ({
+    variant, slot: slotOf(i, all.length), color: VARIANT_COLORS[i % VARIANT_COLORS.length],
+    pc: x.perVariant.find((p) => p.variant.id === variant.id) ?? null,
   }));
 });
-const configName = (id: string) => res.value?.configs.find((c) => c.id === id)?.name ?? id;
+const variantName = (id: string) => res.value?.variants.find((c) => c.id === id)?.name ?? id;
 
-// Tasks are the ones that actually have runs, in suite order.
-const taskIds = computed(() => {
+// Test cases are the ones that actually have runs, in dataset order.
+const testCaseIds = computed(() => {
   const x = res.value;
   if (!x) return [];
-  const used = new Set(x.runs.map((r) => r.leadId));
-  const ordered = x.leads.map((l) => l.id).filter((id) => used.has(id));
+  const used = new Set(x.runs.map((r) => r.testCaseId));
+  const ordered = x.testCases.map((l) => l.id).filter((id) => used.has(id));
   return [...ordered, ...[...used].filter((id) => !ordered.includes(id))];
 });
-const taskRows = computed(() => {
+const testCaseRows = computed(() => {
   const x = res.value;
   if (!x) return [];
-  return taskIds.value.map((id) => {
-    const lead = x.leads.find((l) => l.id === id);
+  return testCaseIds.value.map((id) => {
+    const testCase = x.testCases.find((l) => l.id === id);
     return {
-      id, title: lead?.title ?? id, difficulty: lead?.difficulty ?? '',
+      id, title: testCase?.title ?? id, difficulty: testCase?.difficulty ?? '',
       rows: setups.value.map((s) => {
-        const runs = x.runs.filter((r) => r.leadId === id && r.configId === s.config.id).sort((a, b) => a.repeat - b.repeat);
+        const runs = x.runs.filter((r) => r.testCaseId === id && r.variantId === s.variant.id).sort((a, b) => a.repeat - b.repeat);
         const fin = runs.filter((r) => r.status === 'done');
-        return { config: s.config, slot: s.slot, color: s.color, runs, finished: fin.length, passed: fin.filter((r) => r.passed === true).length };
+        return { variant: s.variant, slot: s.slot, color: s.color, runs, finished: fin.length, passed: fin.filter((r) => r.passed === true).length };
       }),
     };
   });

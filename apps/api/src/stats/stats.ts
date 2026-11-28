@@ -1,4 +1,4 @@
-/** Statistics for comparing agent configurations. Pure functions, no I/O. */
+/** Statistics for comparing agent variants. Pure functions, no I/O. */
 
 export interface Interval {
   low: number;
@@ -28,7 +28,7 @@ export function tCritical95(df: number): number {
 export type Verdict = 'better' | 'worse' | 'no-difference' | 'cant-tell';
 
 export interface PairedComparison {
-  /** Number of matched pairs (same task, same repeat index, both runs finished). */
+  /** Number of matched pairs (same test case, same repeat index, both runs finished). */
   n: number;
   /** Mean of B - A. */
   diff: number;
@@ -43,7 +43,7 @@ export interface PairedComparison {
 }
 
 /**
- * Paired comparison of B against A. Each pair is the same task at the same repeat index, so task difficulty
+ * Paired comparison of B against A. Each pair is the same test case at the same repeat index, so task difficulty
  * cancels out. The interval is a t-interval on the per-pair differences.
  *
  * Verdict: better/worse when the whole interval is on one side of zero. When every pair ties we call it

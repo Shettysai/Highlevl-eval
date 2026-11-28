@@ -1,0 +1,17 @@
+{
+  "id": "01-clear-hot",
+  "title": "Clear hot lead",
+  "difficulty": "easy",
+  "expected": {
+    "name": [
+      "Priya"
+    ],
+    "company": "BrightSmile Dental",
+    "score": "hot",
+    "channel": "email",
+    "reply": {
+      "send": true
+    }
+  },
+  "input": "From: Priya Nair <priya@brightsmile.example>\nCompany: BrightSmile Dental\nMessage: We have 3 clinics and want to automate appointment reminders. Budget around $500/month, and we need it live within 6 weeks. Please email me, don't call."
+}

@@ -5,7 +5,7 @@ All numbers below come from real runs on 2026-11-22: Hermes Agent `da8e7d71`, Op
 ## Experiment 1: skill off vs on
 
 **Question:** does the `lead-qualification` skill make the agent better?
-**Setup:** `gpt-4.1-mini`, 8 tasks × 3 repeats × 2 configs = **48 runs**, judge on.
+**Setup:** `gpt-4.1-mini`, 8 test cases × 3 repeats × 2 variants = **48 runs**, judge on.
 
 ![Verdict](img/results.jpg)
 
@@ -46,17 +46,17 @@ Extraction stayed flat, which is what a real effect looks like. Each check alone
 
 ![Full results page](img/results-full.jpg)
 
-| Task | Baseline | + Skill | Why |
+| Test case | Baseline | + Skill | Why |
 |---|---|---|---|
 | Clear hot lead | 0/3 | 3/3 | Baseline labels it "warm". The skill defines hot as budget ≥ $300 and start within 3 months. |
 | Unsubscribe request | 0/3 | 3/3 | Baseline picks channel "email". The skill says channel `none`. |
 | Prefers a phone call | 1/3 | 3/3 | Baseline labels it "hot". It has a deadline but no budget, so the rule says "warm". |
 | Existing customer | 0/3 | 0/3 | Needs memory, as designed. The skill alone cannot know Northwind is a customer. |
-| Other 4 tasks | 3/3 | 3/3 | Already solved. |
+| Other 4 test cases | 3/3 | 3/3 | Already solved. |
 
 ## Experiment 2: every lever vs baseline
 
-8 tasks × 3 repeats × 4 configs = **96 runs**, judge on.
+8 test cases × 3 repeats × 4 variants = **96 runs**, judge on.
 
 ![Every lever vs baseline](img/levers.jpg)
 
@@ -68,7 +68,7 @@ xychart-beta
   bar [58, 58, 96, 88]
 ```
 
-| Config | Pass rate (95% range) | B − A (95% range) | Verdict | Cost / run |
+| Variant | Pass rate (95% range) | B − A (95% range) | Verdict | Cost / run |
 |---|---|---|---|---|
 | Baseline (`gpt-4.1-mini`) | 58% (39–76%) | | | $0.0019 |
 | + Skill, **installed only** | 58% (39–76%) | ±0 (−18 to +18) | can't tell | $0.0025 |
@@ -78,7 +78,7 @@ xychart-beta
 ### Findings
 
 1. **An installed skill is not a used skill.** In "installed only" mode the agent opened the skill in **0 of 24 runs**. Hermes lists it, but `gpt-4.1-mini` never calls `skill_view` for this task. The gain appears only when the skill is preloaded (`hermes -s`). Without the per-run trace this would read as "skills don't help".
-2. **Memory fixes exactly one task.** The existing-customer task goes from 0/3 to 3/3. Every other task stays flat. That is the expected isolated effect.
+2. **Memory fixes exactly one test case.** The existing-customer task goes from 0/3 to 3/3. Every other task stays flat. That is the expected isolated effect.
 3. **The bigger model buys nothing here.** `gpt-4.1` + skill passes 21/24, the same as `gpt-4.1-mini` + skill in experiment 1, at **~8× the cost per run**. (The two come from different experiments, so this is not a paired comparison.)
 4. **The judge disagrees with the checks.** Judge scores went *down* with skill + memory (3.19 → 2.76, "worse"). The judge also gave 5/5 to replies that broke the reply rules. Its reasoning is stored with every run, so each case can be read. This is why the judge never decides pass/fail, and why it needs checking against hand grades (see [Limits](LIMITS.md)).
 

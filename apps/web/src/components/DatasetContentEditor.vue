@@ -86,20 +86,20 @@ let seq = 0;
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { api, Suite, SuiteContentUpdate } from '../api';
+import { api, Dataset, DatasetContentUpdate } from '../api';
 
 const MAX = 50000;
 
 const props = defineProps<{
-  suiteId: string;
-  kind: SuiteContentUpdate['kind'];
+  datasetId: string;
+  kind: DatasetContentUpdate['kind'];
   skill?: string;
   title: string;
   noun: string;
   content: string | null;
   markdown?: boolean;
 }>();
-const emit = defineEmits<{ updated: [suite: Suite]; dirty: [dirty: boolean] }>();
+const emit = defineEmits<{ updated: [dataset: Dataset]; dirty: [dirty: boolean] }>();
 
 const uid = `sce-${++seq}`;
 const ids = { ta: `${uid}-ta`, count: `${uid}-count`, hint: `${uid}-hint`, msg: `${uid}-msg` };
@@ -175,9 +175,9 @@ async function save() {
   error.value = null;
   notice.value = null;
   try {
-    const body: SuiteContentUpdate = { kind: props.kind, content: draft.value, originalContent: original.value };
+    const body: DatasetContentUpdate = { kind: props.kind, content: draft.value, originalContent: original.value };
     if (props.kind === 'skill') body.skill = props.skill;
-    const next = await api.updateSuiteContent(props.suiteId, body);
+    const next = await api.updateDatasetContent(props.datasetId, body);
     emit('updated', next);
     success.value = true;
     await closeEditor();
@@ -193,7 +193,7 @@ async function reloadLatest() {
   reloading.value = true;
   notice.value = null;
   try {
-    const next = await api.suite(props.suiteId);
+    const next = await api.dataset(props.datasetId);
     emit('updated', next);
     await nextTick();
     error.value = null;

@@ -10,7 +10,8 @@ const router = createRouter({
     { path: '/experiments/:id', component: () => import('./pages/Results.vue'), props: true },
     { path: '/runs/:id', component: () => import('./pages/Run.vue'), props: true },
     { path: '/how-it-works', component: () => import('./pages/Diagrams.vue') },
-    { path: '/suite/:id?', component: () => import('./pages/Suite.vue'), props: true },
+    { path: '/suite/:id?', redirect: (to) => ({ path: to.params.id ? `/datasets/${to.params.id}` : '/datasets', query: to.query, hash: to.hash }) },
+    { path: '/datasets/:id?', component: () => import('./pages/Dataset.vue'), props: true },
   ],
   scrollBehavior: () => ({ top: 0 }),
 });

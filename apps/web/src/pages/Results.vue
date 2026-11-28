@@ -3,10 +3,10 @@
     <!-- Header -->
     <div class="head">
       <div>
-        <div class="eyebrow">{{ data.suite.name }} · Experiment {{ data.experiment.id }}</div>
+        <div class="eyebrow">{{ data.dataset.name }} · Experiment {{ data.experiment.id }}</div>
         <h1>{{ data.experiment.name }}</h1>
         <div class="row meta">
-          <span class="chip">{{ data.leads.length }} tasks × {{ data.configs.length }} configs × {{ data.experiment.repeats }} repeats</span>
+          <span class="chip">{{ data.testCases.length }} test cases × {{ data.variants.length }} variants × {{ data.experiment.repeats }} repeats</span>
           <span class="chip">{{ data.progress.total }} runs</span>
           <span class="chip" :class="{ on: data.experiment.judge }">judge {{ data.experiment.judge ? 'on' : 'off' }}</span>
           <span class="chip">{{ usd(totalCost) }} total</span>
@@ -27,8 +27,8 @@
         <span class="vpill">{{ VERDICT_META[cmp.pass.verdict].label }}</span>
         <h2 class="vtitle">
           <span :style="{ color: colorOf(cmp.b) }">{{ nameOf(cmp.b) }}</span>
-          <template v-if="cmp.pass.verdict === 'better'"> passes more tasks than </template>
-          <template v-else-if="cmp.pass.verdict === 'worse'"> passes fewer tasks than </template>
+          <template v-if="cmp.pass.verdict === 'better'"> passes more test cases than </template>
+          <template v-else-if="cmp.pass.verdict === 'worse'"> passes fewer test cases than </template>
           <template v-else-if="cmp.pass.verdict === 'no-difference'"> scores the same as </template>
           <template v-else> vs </template>
           <span :style="{ color: colorOf(cmp.a) }">{{ nameOf(cmp.a) }}</span>
@@ -58,7 +58,7 @@
             <span><span class="dot" style="background: var(--pass)" /> {{ nameOf(cmp.b) }} won <b class="num">{{ cmp.pass.wins }}</b></span>
             <span><span class="dot" style="background: var(--border)" /> tied <b class="num">{{ cmp.pass.ties }}</b></span>
             <span><span class="dot" style="background: var(--fail)" /> {{ nameOf(cmp.a) }} won <b class="num">{{ cmp.pass.losses }}</b></span>
-            <span class="faint">· {{ cmp.pass.n }} pairs: same task, same repeat</span>
+            <span class="faint">· {{ cmp.pass.n }} pairs: same test case, same repeat</span>
           </div>
         </div>
       </div>
@@ -68,17 +68,17 @@
     <section class="section">
       <div class="section-head"><h2>Scoreboard</h2><span class="muted">Pass = all 4 code checks correct. Bars show the 95% range.</span></div>
       <div class="grid score-grid">
-        <div v-for="(p, i) in data.perConfig" :key="p.config.id" class="card card-pad sc" :style="{ '--c': CONFIG_COLORS[i % CONFIG_COLORS.length] }">
+        <div v-for="(p, i) in data.perVariant" :key="p.variant.id" class="card card-pad sc" :style="{ '--c': VARIANT_COLORS[i % VARIANT_COLORS.length] }">
           <div class="row" style="justify-content: space-between">
-            <h3><span class="swatch" /> {{ p.config.name }}</h3>
+            <h3><span class="swatch" /> {{ p.variant.name }}</h3>
             <span v-if="i === 0" class="chip">baseline</span>
           </div>
-          <ConfigChips :config="p.config" compact />
+          <VariantChips :variant="p.variant" compact />
           <div class="sc-rate">
             <span class="num sc-big">{{ pct(p.passRate) }}</span>
             <span class="muted num">{{ p.passed }}/{{ p.done }} passed<template v-if="p.errors"> · {{ p.errors }} errors</template></span>
           </div>
-          <RateBar :value="p.passRate" :ci="p.ci" :color="CONFIG_COLORS[i % CONFIG_COLORS.length]" :height="12" />
+          <RateBar :value="p.passRate" :ci="p.ci" :color="VARIANT_COLORS[i % VARIANT_COLORS.length]" :height="12" />
           <div class="muted num ci-text">95% range {{ pct(p.ci.low) }}–{{ pct(p.ci.high) }}</div>
           <div class="kv num">
             <div><span>Checks correct</span><b>{{ pct(p.meanScore) }}</b></div>
@@ -143,17 +143,17 @@
     <!-- Per task dumbbell -->
     <section class="section" v-for="cmp in selected" :key="'d' + cmp.b">
       <div class="section-head">
-        <h2>Pass rate per task</h2>
+        <h2>Pass rate per test case</h2>
         <div class="row legend">
           <span><span class="dot" :style="{ background: colorOf(cmp.a) }" /> {{ nameOf(cmp.a) }}</span>
           <span><span class="dot" :style="{ background: colorOf(cmp.b) }" /> {{ nameOf(cmp.b) }}</span>
         </div>
       </div>
       <div class="card card-pad">
-        <div v-for="l in cmp.byLead" :key="l.leadId" class="drow">
+        <div v-for="l in cmp.byTestCase" :key="l.testCaseId" class="drow">
           <div class="dname">
-            <span>{{ leadTitle(l.leadId) }}</span>
-            <span class="chip diff" :class="leadDiff(l.leadId)">{{ leadDifficulty(l.leadId) }}</span>
+            <span>{{ testCaseTitle(l.testCaseId) }}</span>
+            <span class="chip diff" :class="testCaseDifficultyClass(l.testCaseId)">{{ testCaseDifficulty(l.testCaseId) }}</span>
           </div>
           <div class="dtrack">
             <div class="dgrid"><span v-for="t in 5" :key="t" /></div>
@@ -185,14 +185,14 @@
         <table class="matrix">
           <thead>
             <tr>
-              <th>Task</th>
-              <th v-for="(c, i) in data.configs" :key="c.id" :style="{ color: CONFIG_COLORS[i % CONFIG_COLORS.length] }">{{ c.name }}</th>
+              <th>Test case</th>
+              <th v-for="(c, i) in data.variants" :key="c.id" :style="{ color: VARIANT_COLORS[i % VARIANT_COLORS.length] }">{{ c.name }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="l in data.leads" :key="l.id">
+            <tr v-for="l in data.testCases" :key="l.id">
               <td class="mname">{{ l.title }}</td>
-              <td v-for="c in data.configs" :key="c.id">
+              <td v-for="c in data.variants" :key="c.id">
                 <div class="row" style="gap: 6px">
                   <RunCell v-for="r in runsFor(l.id, c.id)" :key="r.id" :run="r" />
                 </div>
@@ -209,9 +209,9 @@
       <div class="grid cost-grid">
         <div class="card card-pad" v-for="m in costMetrics" :key="m.label">
           <div class="eyebrow">{{ m.label }}</div>
-          <div v-for="(p, i) in data.perConfig" :key="p.config.id" class="cbar">
-            <span class="cname">{{ p.config.name }}</span>
-            <div class="ctrack"><div :style="{ width: `${(m.get(p) / m.max) * 100}%`, background: CONFIG_COLORS[i % CONFIG_COLORS.length] }" /></div>
+          <div v-for="(p, i) in data.perVariant" :key="p.variant.id" class="cbar">
+            <span class="cname">{{ p.variant.name }}</span>
+            <div class="ctrack"><div :style="{ width: `${(m.get(p) / m.max) * 100}%`, background: VARIANT_COLORS[i % VARIANT_COLORS.length] }" /></div>
             <span class="num cval">{{ m.fmt(m.get(p)) }}</span>
           </div>
         </div>
@@ -223,9 +223,9 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { api, CHECKS, CheckId, CONFIG_COLORS, PerConfig, pct, pts, Results, RunSummary, secs, usd, VERDICT_META } from '../api';
+import { api, CHECKS, CheckId, VARIANT_COLORS, PerVariant, pct, pts, Results, RunSummary, secs, usd, VERDICT_META } from '../api';
 import CiStrip from '../components/CiStrip.vue';
-import ConfigChips from '../components/ConfigChips.vue';
+import VariantChips from '../components/VariantChips.vue';
 import RateBar from '../components/RateBar.vue';
 import RunCell from '../components/RunCell.vue';
 
@@ -263,23 +263,23 @@ onBeforeUnmount(() => { es?.close(); if (refreshTimer) clearTimeout(refreshTimer
 const sel = ref(0);
 const selected = computed(() => (data.value?.comparisons[sel.value] ? [data.value.comparisons[sel.value]] : []));
 const running = computed(() => !!data.value && data.value.progress.finished < data.value.progress.total);
-const totalCost = computed(() => data.value?.perConfig.reduce((s, p) => s + p.costUsd, 0) ?? 0);
-const idx = (id: string) => data.value!.configs.findIndex((c) => c.id === id);
-const nameOf = (id: string) => data.value!.configs[idx(id)]?.name ?? id;
-const colorOf = (id: string) => CONFIG_COLORS[idx(id)] ?? 'var(--accent)';
-const pc = (id: string) => data.value!.perConfig.find((p) => p.config.id === id)!;
+const totalCost = computed(() => data.value?.perVariant.reduce((s, p) => s + p.costUsd, 0) ?? 0);
+const idx = (id: string) => data.value!.variants.findIndex((c) => c.id === id);
+const nameOf = (id: string) => data.value!.variants[idx(id)]?.name ?? id;
+const colorOf = (id: string) => VARIANT_COLORS[idx(id)] ?? 'var(--accent)';
+const pc = (id: string) => data.value!.perVariant.find((p) => p.variant.id === id)!;
 const rate = (id: string) => pc(id).passRate;
 const checkRate = (id: string, c: CheckId) => pc(id).checkRates[c];
 const judgeOf = (id: string) => (pc(id).judgeMean != null ? pc(id).judgeMean!.toFixed(2) : '–');
-const runsFor = (leadId: string, configId: string) => data.value!.runs.filter((r) => r.leadId === leadId && r.configId === configId).sort((a, b) => a.repeat - b.repeat);
-const lead = (id: string) => data.value!.leads.find((l) => l.id === id);
-const leadTitle = (id: string) => lead(id)?.title ?? id;
-const leadDifficulty = (id: string) => lead(id)?.difficulty ?? '';
-const leadDiff = (id: string) => ({ easy: 'pass', medium: 'warn', hard: 'fail' })[leadDifficulty(id)] ?? '';
+const runsFor = (testCaseId: string, variantId: string) => data.value!.runs.filter((r) => r.testCaseId === testCaseId && r.variantId === variantId).sort((a, b) => a.repeat - b.repeat);
+const testCase = (id: string) => data.value!.testCases.find((l) => l.id === id);
+const testCaseTitle = (id: string) => testCase(id)?.title ?? id;
+const testCaseDifficulty = (id: string) => testCase(id)?.difficulty ?? '';
+const testCaseDifficultyClass = (id: string) => ({ easy: 'pass', medium: 'warn', hard: 'fail' })[testCaseDifficulty(id)] ?? '';
 
 const costMetrics = computed(() => {
-  const ps = data.value?.perConfig ?? [];
-  const mk = (label: string, get: (p: PerConfig) => number, fmt: (x: number) => string) => ({ label, get, fmt, max: Math.max(1e-9, ...ps.map(get)) });
+  const ps = data.value?.perVariant ?? [];
+  const mk = (label: string, get: (p: PerVariant) => number, fmt: (x: number) => string) => ({ label, get, fmt, max: Math.max(1e-9, ...ps.map(get)) });
   return [
     mk('Cost per run', (p) => p.costPerRun ?? 0, usd),
     mk('Time per run', (p) => p.meanDurationS ?? 0, secs),

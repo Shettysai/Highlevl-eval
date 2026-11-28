@@ -1,7 +1,7 @@
 export type Score = 'hot' | 'warm' | 'cold';
 export type Channel = 'email' | 'phone' | 'sms' | 'none';
 
-export interface Suite {
+export interface Dataset {
   id: string;
   name: string;
   description: string;
@@ -9,11 +9,11 @@ export interface Suite {
   prompt: string;
 }
 
-export interface Lead {
+export interface TestCase {
   id: string;
   title: string;
   difficulty: 'easy' | 'medium' | 'hard';
-  lead: string;
+  input: string;
   expected: {
     /** Any of these first names is accepted. */
     name: string[];
@@ -24,19 +24,19 @@ export interface Lead {
   };
 }
 
-export interface AgentConfig {
+export interface AgentVariant {
   id: string;
   name: string;
   description: string;
   model: string;
-  /** Skill paths relative to the suite's skills/ folder, e.g. "sales/lead-qualification". */
+  /** Skill paths relative to the dataset's skills/ folder, e.g. "sales/lead-qualification". */
   skills: string[];
   /**
    * preload: skill text goes into the system prompt (like `hermes -s <skill>`).
    * discover: skill is only installed; the agent must find it with its skills tools. Default preload.
    */
   skillMode?: 'preload' | 'discover';
-  /** Seed the suite's memory/MEMORY.md into the run's Hermes home. */
+  /** Seed the dataset's memory/MEMORY.md into the run's Hermes home. */
   memory: boolean;
   toolsets: string[];
 }
