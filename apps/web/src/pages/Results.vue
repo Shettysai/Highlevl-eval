@@ -68,7 +68,7 @@
     <section class="section">
       <div class="section-head"><h2>Scoreboard</h2><span class="muted">Pass = all 4 code checks correct. Bars show the 95% range.</span></div>
       <div class="grid score-grid">
-        <div v-for="(p, i) in data.perConfig" :key="p.config.id" class="card card-pad sc" :style="{ '--c': CONFIG_COLORS[i] }">
+        <div v-for="(p, i) in data.perConfig" :key="p.config.id" class="card card-pad sc" :style="{ '--c': CONFIG_COLORS[i % CONFIG_COLORS.length] }">
           <div class="row" style="justify-content: space-between">
             <h3><span class="swatch" /> {{ p.config.name }}</h3>
             <span v-if="i === 0" class="chip">baseline</span>
@@ -78,7 +78,7 @@
             <span class="num sc-big">{{ pct(p.passRate) }}</span>
             <span class="muted num">{{ p.passed }}/{{ p.done }} passed<template v-if="p.errors"> · {{ p.errors }} errors</template></span>
           </div>
-          <RateBar :value="p.passRate" :ci="p.ci" :color="CONFIG_COLORS[i]" :height="12" />
+          <RateBar :value="p.passRate" :ci="p.ci" :color="CONFIG_COLORS[i % CONFIG_COLORS.length]" :height="12" />
           <div class="muted num ci-text">95% range {{ pct(p.ci.low) }}–{{ pct(p.ci.high) }}</div>
           <div class="kv num">
             <div><span>Checks correct</span><b>{{ pct(p.meanScore) }}</b></div>
@@ -186,7 +186,7 @@
           <thead>
             <tr>
               <th>Task</th>
-              <th v-for="(c, i) in data.configs" :key="c.id" :style="{ color: CONFIG_COLORS[i] }">{{ c.name }}</th>
+              <th v-for="(c, i) in data.configs" :key="c.id" :style="{ color: CONFIG_COLORS[i % CONFIG_COLORS.length] }">{{ c.name }}</th>
             </tr>
           </thead>
           <tbody>
@@ -211,7 +211,7 @@
           <div class="eyebrow">{{ m.label }}</div>
           <div v-for="(p, i) in data.perConfig" :key="p.config.id" class="cbar">
             <span class="cname">{{ p.config.name }}</span>
-            <div class="ctrack"><div :style="{ width: `${(m.get(p) / m.max) * 100}%`, background: CONFIG_COLORS[i] }" /></div>
+            <div class="ctrack"><div :style="{ width: `${(m.get(p) / m.max) * 100}%`, background: CONFIG_COLORS[i % CONFIG_COLORS.length] }" /></div>
             <span class="num cval">{{ m.fmt(m.get(p)) }}</span>
           </div>
         </div>

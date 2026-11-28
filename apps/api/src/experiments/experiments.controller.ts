@@ -1,14 +1,21 @@
-import { Body, Controller, Get, MessageEvent, Param, Post, Sse } from '@nestjs/common';
+import { Body, Controller, Get, MessageEvent, Param, Patch, Post, Sse } from '@nestjs/common';
 import { filter, map, Observable } from 'rxjs';
-import { SuitesService } from '../suites/suites.service';
+import { DatasetEntryInput, SuiteContentUpdate, SuitesService } from '../suites/suites.service';
 import { CreateExperimentDto, ExperimentsService } from './experiments.service';
+import { ModelsService } from './models.service';
 
 @Controller('api')
 export class ExperimentsController {
   constructor(
     private readonly experiments: ExperimentsService,
     private readonly suites: SuitesService,
+    private readonly models: ModelsService,
   ) {}
+
+  @Get('models')
+  listModels() {
+    return this.models.list();
+  }
 
   @Get('suites')
   listSuites() {
@@ -19,6 +26,18 @@ export class ExperimentsController {
   getSuite(@Param('id') id: string) {
     const { dir, ...s } = this.suites.get(id);
     return s;
+  }
+
+  @Post('suites/:id/entries')
+  addDatasetEntry(@Param('id') id: string, @Body() input: DatasetEntryInput) {
+    const { suite: { dir, ...suite }, entry } = this.suites.addDatasetEntry(id, input);
+    return { suite, entry };
+  }
+
+  @Patch('suites/:id/content')
+  updateSuiteContent(@Param('id') id: string, @Body() edit: SuiteContentUpdate) {
+    const { dir, ...suite } = this.suites.updateContent(id, edit);
+    return suite;
   }
 
   @Get('experiments')

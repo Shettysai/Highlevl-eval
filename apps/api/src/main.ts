@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { DbService } from './db/db.service';
 import { ExperimentsController } from './experiments/experiments.controller';
 import { ExperimentsService } from './experiments/experiments.service';
+import { ModelsService } from './experiments/models.service';
 import { ROOT } from './paths';
 import { HermesRunnerService } from './runs/hermes-runner.service';
 import { JudgeService } from './scoring/judge.service';
@@ -13,7 +14,7 @@ import { SuitesService } from './suites/suites.service';
 
 @Module({
   controllers: [ExperimentsController],
-  providers: [DbService, SuitesService, HermesRunnerService, JudgeService, ExperimentsService],
+  providers: [DbService, SuitesService, HermesRunnerService, JudgeService, ExperimentsService, ModelsService],
 })
 class AppModule {}
 

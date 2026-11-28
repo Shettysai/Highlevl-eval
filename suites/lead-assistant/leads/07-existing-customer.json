@@ -1,5 +1,20 @@
 {
-  "id": "07-existing-customer", "title": "Existing customer (needs memory)", "difficulty": "hard",
+  "id": "07-existing-customer",
+  "title": "Existing customer (needs memory)",
+  "difficulty": "hard",
   "lead": "From: Sarah Lin <sarah@northwindclinics.example>\nCompany: Northwind Clinics\nMessage: Hi, we're opening a new location in Pasadena next month and want reminders set up there too. What's the next step?",
-  "expected": { "name": ["Sarah"], "company": "Northwind Clinics", "score": "hot", "channel": "email", "reply": { "send": true, "mustMention": ["Sam"] } }
+  "expected": {
+    "name": [
+      "Sarah"
+    ],
+    "company": "Northwind Clinics",
+    "score": "hot",
+    "channel": "email",
+    "reply": {
+      "send": true,
+      "mustMention": [
+        "Sam"
+      ]
+    }
+  }
 }

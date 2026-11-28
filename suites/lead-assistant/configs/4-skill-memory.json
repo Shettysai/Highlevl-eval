@@ -1,1 +1,16 @@
-{ "id": "skill-memory", "name": "+ Skill + Memory", "description": "Preloaded skill plus seeded memory: Northwind Clinics is an existing customer", "model": "gpt-4.1-mini", "skills": ["sales/lead-qualification"], "skillMode": "preload", "memory": true, "toolsets": ["file", "skills", "memory"] }
+{
+    "id": "skill-memory",
+    "name": "+ Skill + Memory",
+    "description": "Preloaded skill plus seeded memory: Northwind Clinics is an existing customer",
+    "model": "gpt-4.1-mini",
+    "skills": [
+        "sales/lead-qualification"
+    ],
+    "skillMode": "preload",
+    "memory": true,
+    "toolsets": [
+        "file",
+        "skills",
+        "memory"
+    ]
+}

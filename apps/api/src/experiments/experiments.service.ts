@@ -7,7 +7,8 @@ import { parseResult, runChecks, summarise } from '../scoring/checks';
 import { JudgeService } from '../scoring/judge.service';
 import { pairedCompare, wilson } from '../stats/stats';
 import { LoadedSuite, SuitesService } from '../suites/suites.service';
-import { CHECK_IDS, CheckResult, JudgeResult } from '../types';
+import { AgentConfig, CHECK_IDS, CheckResult, JudgeResult } from '../types';
+import { validModelId } from './models.service';
 
 export interface CreateExperimentDto {
   name?: string;
@@ -15,6 +16,40 @@ export interface CreateExperimentDto {
   configIds: string[];
   repeats: number;
   judge: boolean;
+  variants?: VariantInput[];
+  leadIds?: string[];
+}
+
+interface VariantInput {
+  id: string;
+  model: string;
+  memory: boolean;
+  skill: string | null;
+  skillMode?: 'discover' | 'preload';
+}
+
+function resolveVariants(suite: LoadedSuite, variants: VariantInput[] | undefined): AgentConfig[] {
+  const inputs = variants === undefined ? [] : variants;
+  if (!Array.isArray(inputs) || inputs.length > 12) throw new BadRequestException('provide at most 12 custom variants');
+  const seen = new Set(suite.configs.map((c) => c.id));
+  return inputs.map((v, i) => {
+    if (!v || typeof v.id !== 'string' || !/^custom-[a-z0-9-]{1,40}$/.test(v.id) || seen.has(v.id))
+      throw new BadRequestException('invalid or duplicate custom variant ID');
+    seen.add(v.id);
+    if (!validModelId(v.model)) throw new BadRequestException('enter a valid OpenAI model ID (up to 200 characters)');
+    if (typeof v.memory !== 'boolean' || (v.memory && !suite.memorySeed)) throw new BadRequestException('invalid memory setting');
+    if (v.skill !== null && (typeof v.skill !== 'string' || !Object.hasOwn(suite.skillFiles, v.skill)))
+      throw new BadRequestException('skill is not available for this suite');
+    if (v.skill !== null && v.skillMode !== 'discover' && v.skillMode !== 'preload')
+      throw new BadRequestException('choose Install only or Preload for the selected skill');
+    const label = v.skill === null ? 'No skill' : v.skillMode === 'discover' ? 'Install only' : 'Preload';
+    return {
+      id: v.id, name: `Variant ${i + 1}: ${v.model} · ${label}`, description: 'Custom experiment variant',
+      model: v.model, memory: v.memory, skills: v.skill === null ? [] : [v.skill],
+      ...(v.skill === null ? {} : { skillMode: v.skillMode }),
+      toolsets: ['file', ...(v.skill === null ? [] : ['skills']), ...(v.memory ? ['memory'] : [])],
+    };
+  });
 }
 
 export interface RunEvent {
@@ -54,7 +89,12 @@ export class ExperimentsService {
   ) {}
 
   create(dto: CreateExperimentDto) {
-    const suite = this.suites.get(dto.suiteId);
+    const original = this.suites.get(dto.suiteId);
+    if (dto.leadIds !== undefined && (!Array.isArray(dto.leadIds) || !dto.leadIds.length
+      || dto.leadIds.some((id) => typeof id !== 'string' || !original.leads.some((lead) => lead.id === id))))
+      throw new BadRequestException('Select at least one task from this eval suite.');
+    const suite = { ...original, configs: [...original.configs, ...resolveVariants(original, dto.variants)],
+      leads: dto.leadIds === undefined ? original.leads : original.leads.filter((lead) => dto.leadIds!.includes(lead.id)) };
     const ids = [...new Set(dto.configIds ?? [])];
     if (ids.length < 1) throw new BadRequestException('pick at least one configuration');
     for (const id of ids) if (!suite.configs.some((c) => c.id === id)) throw new BadRequestException(`unknown config ${id}`);
@@ -72,7 +112,7 @@ export class ExperimentsService {
       created_at: new Date().toISOString(),
       finished_at: null,
     };
-    this.db.insertExperiment(exp);
+    this.db.insertExperiment(exp, ids.map((id) => suite.configs.find((c) => c.id === id)!), suite.leads);
 
     // Interleave configs so a partial experiment is still a fair comparison.
     const runIds: string[] = [];
@@ -191,8 +231,8 @@ export class ExperimentsService {
       checkResults: r.checks_json ? (JSON.parse(r.checks_json) as CheckResult[]) : [],
       judge: r.judge_json ? (JSON.parse(r.judge_json) as JudgeResult) : null,
       trace: r.trace_json ? JSON.parse(r.trace_json) : [],
-      lead: suite.leads.find((l) => l.id === r.lead_id) ?? null,
-      config: suite.configs.find((c) => c.id === r.config_id) ?? null,
+      lead: this.db.leadsFor(exp.id).find((l) => l.id === r.lead_id) ?? suite.leads.find((l) => l.id === r.lead_id) ?? null,
+      config: (this.db.configsFor(exp.id).find((c) => c.id === r.config_id) ?? suite.configs.find((c) => c.id === r.config_id)) ?? null,
     };
   }
 
@@ -200,8 +240,12 @@ export class ExperimentsService {
   results(id: string) {
     const e = this.db.getExperiment(id);
     if (!e) throw new NotFoundException(`experiment ${id} not found`);
-    const suite = this.suites.get(e.suite_id);
+    const original = this.suites.get(e.suite_id);
+    const storedLeads = this.db.leadsFor(id);
+    const suite = { ...original, leads: storedLeads.length ? storedLeads : original.leads };
     const configIds = JSON.parse(e.config_ids) as string[];
+    const configs = new Map(suite.configs.map((c) => [c.id, c]));
+    for (const config of this.db.configsFor(id)) configs.set(config.id, config);
     const runs = this.db.runsFor(id);
     const done = runs.filter((r) => r.status === 'done');
     const judgeOf = (r: RunRow) => (r.judge_json ? (JSON.parse(r.judge_json) as JudgeResult).score : null);
@@ -216,7 +260,7 @@ export class ExperimentsService {
         CHECK_IDS.map((c) => [c, ok.length ? ok.filter((r) => checksOf(r)[c]).length / ok.length : null]),
       );
       return {
-        config: suite.configs.find((c) => c.id === cid)!,
+        config: configs.get(cid)!,
         total: mine.length,
         done: ok.length,
         errors: mine.filter((r) => r.status === 'error').length,
@@ -268,7 +312,7 @@ export class ExperimentsService {
       experiment: { ...fromRow(e), judgeAvailable: this.judge.available },
       suite: { id: suite.id, name: suite.name, description: suite.description },
       leads: suite.leads.map(({ id, title, difficulty }) => ({ id, title, difficulty })),
-      configs: configIds.map((cid) => suite.configs.find((c) => c.id === cid)!),
+      configs: configIds.map((cid) => configs.get(cid)!),
       perConfig,
       comparisons,
       runs: runs.map(toSummary),

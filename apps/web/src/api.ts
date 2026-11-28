@@ -9,13 +9,20 @@ export const CHECKS: { id: CheckId; label: string; short: string }[] = [
 export interface AgentConfig {
   id: string; name: string; description: string; model: string; skills: string[]; skillMode?: 'preload' | 'discover'; memory: boolean; toolsets: string[];
 }
+export interface ExperimentVariant {
+  id: string; model: string; memory: boolean; skill: string | null; skillMode?: 'discover' | 'preload';
+}
 export interface Lead {
   id: string; title: string; difficulty: 'easy' | 'medium' | 'hard'; lead: string;
   expected: { name: string[]; company: string; score: string; channel: string; reply: { send: boolean; mustMention?: string[] } };
 }
+export type DatasetEntryInput = Omit<Lead, 'id'>;
 export interface Suite {
   id: string; name: string; description: string; bookingLink: string; prompt: string;
   leads: Lead[]; configs: AgentConfig[]; skillFiles: Record<string, string>; memorySeed: string | null;
+}
+export interface SuiteContentUpdate {
+  kind: 'prompt' | 'skill' | 'memory'; skill?: string; content: string; originalContent: string | null;
 }
 export interface Interval { low: number; high: number }
 export type Verdict = 'better' | 'worse' | 'no-difference' | 'cant-tell';
@@ -74,12 +81,17 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  models: () => http<{ models: string[]; source: 'openai' | 'suite'; notice: string | null }>('/api/models'),
   suites: () => http<(Suite & { skills: string[] })[]>('/api/suites'),
   suite: (id: string) => http<Suite>(`/api/suites/${id}`),
+  addDatasetEntry: (id: string, body: DatasetEntryInput) =>
+    http<{ suite: Suite; entry: Lead }>(`/api/suites/${id}/entries`, { method: 'POST', body: JSON.stringify(body) }),
+  updateSuiteContent: (id: string, body: SuiteContentUpdate) =>
+    http<Suite>(`/api/suites/${id}/content`, { method: 'PATCH', body: JSON.stringify(body) }),
   experiments: () => http<ExperimentListItem[]>('/api/experiments'),
   results: (id: string) => http<Results>(`/api/experiments/${id}`),
   run: (id: string) => http<RunDetail>(`/api/runs/${id}`),
-  create: (body: { name?: string; suiteId: string; configIds: string[]; repeats: number; judge: boolean }) =>
+  create: (body: { name?: string; suiteId: string; configIds: string[]; repeats: number; judge: boolean; variants?: ExperimentVariant[]; leadIds?: string[] }) =>
     http<{ id: string }>('/api/experiments', { method: 'POST', body: JSON.stringify(body) }),
   events: (id: string) => new EventSource(`/api/experiments/${id}/events`),
 };

@@ -1,0 +1,15 @@
+{
+  "id": "strong-model-discover",
+  "name": "GPT-4.1 + Skill (installed only)",
+  "description": "GPT-4.1 with the lead-qualification skill installed but not preloaded; the model must open it with skill_view.",
+  "model": "gpt-4.1",
+  "skills": [
+    "sales/lead-qualification"
+  ],
+  "skillMode": "discover",
+  "memory": false,
+  "toolsets": [
+    "file",
+    "skills"
+  ]
+}

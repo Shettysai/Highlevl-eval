@@ -1,1 +1,15 @@
-{ "id": "with-skill", "name": "+ Skill", "description": "Baseline plus the lead-qualification skill, preloaded into the prompt (hermes -s)", "model": "gpt-4.1-mini", "skills": ["sales/lead-qualification"], "skillMode": "preload", "memory": false, "toolsets": ["file", "skills"] }
+{
+    "id": "with-skill",
+    "name": "+ Skill",
+    "description": "Baseline plus the lead-qualification skill, preloaded into the prompt (hermes -s)",
+    "model": "gpt-4.1-mini",
+    "skills": [
+        "sales/lead-qualification"
+    ],
+    "skillMode": "preload",
+    "memory": false,
+    "toolsets": [
+        "file",
+        "skills"
+    ]
+}
